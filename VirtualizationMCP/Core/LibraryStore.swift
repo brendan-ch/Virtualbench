@@ -1,0 +1,349 @@
+import Combine
+import Foundation
+import Virtualization
+
+/// Owns the catalog (images + states) and the on-disk artifacts backing them.
+/// All mutations go through this store so the catalog and the file system stay
+/// consistent. `baseDirectory` is injectable for tests.
+@MainActor
+final class LibraryStore: ObservableObject {
+    static var defaultBaseDirectory: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("VirtualizationMCP", isDirectory: true)
+    }
+
+    let baseDirectory: URL
+
+    @Published private(set) var library: Library {
+        didSet { persist() }
+    }
+
+    /// Reports whether a state currently has a running VM. Wired to the VM
+    /// manager; defaults to "never running" so the store is testable in isolation.
+    var isStateRunning: (UUID) -> Bool = { _ in false }
+
+    private var imagesDirectory: URL { baseDirectory.appendingPathComponent("Images", isDirectory: true) }
+    private var statesDirectory: URL { baseDirectory.appendingPathComponent("States", isDirectory: true) }
+
+    init(baseDirectory: URL) {
+        self.baseDirectory = baseDirectory
+        if let loaded = try? Self.loadLibrary(from: baseDirectory) {
+            library = loaded
+        } else {
+            library = Library()
+        }
+    }
+
+    // MARK: - Paths
+
+    func imageDirectory(_ imageID: UUID) -> URL {
+        imagesDirectory.appendingPathComponent(imageID.uuidString, isDirectory: true)
+    }
+
+    func imageDiskURL(_ imageID: UUID) throws -> URL {
+        guard let image = library.images.first(where: { $0.id == imageID }) else {
+            throw LibraryError.imageNotFound(imageID)
+        }
+        return imageDirectory(imageID).appendingPathComponent(image.diskFileName)
+    }
+
+    func stateDirectory(_ stateID: UUID) -> URL {
+        statesDirectory.appendingPathComponent(stateID.uuidString, isDirectory: true)
+    }
+
+    // MARK: - Images
+
+    /// Creates a VM image by importing an existing disk image file. The file is
+    /// moved into the library (instant on the same volume).
+    func createImage(name: String, notes: String = "", diskSourceURL: URL) throws -> VMImage {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw LibraryError.invalidName }
+
+        var isDirectory = ObjCBool(false)
+        guard FileManager.default.fileExists(atPath: diskSourceURL.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else {
+            throw LibraryError.io("Disk image not found at \(diskSourceURL.path).")
+        }
+
+        let image = VMImage(name: cleanName, notes: notes,
+                            diskFileName: diskSourceURL.lastPathComponent)
+        let directory = imageDirectory(image.id)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.moveItem(at: diskSourceURL,
+                                             to: directory.appendingPathComponent(image.diskFileName))
+        } catch {
+            try? FileManager.default.removeItem(at: directory)
+            throw LibraryError.io("Could not import disk image: \(error.localizedDescription)")
+        }
+
+        library.images.append(image)
+        writeImageMetadata(image)
+        return image
+    }
+
+    func renameImage(_ imageID: UUID, to name: String) throws {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw LibraryError.invalidName }
+        guard let index = library.images.firstIndex(where: { $0.id == imageID }) else {
+            throw LibraryError.imageNotFound(imageID)
+        }
+        library.images[index].name = cleanName
+        if let image = library.images.first(where: { $0.id == imageID }) {
+            writeImageMetadata(image)
+        }
+    }
+
+    func updateImage(_ imageID: UUID, notes: String) throws {
+        guard let index = library.images.firstIndex(where: { $0.id == imageID }) else {
+            throw LibraryError.imageNotFound(imageID)
+        }
+        library.images[index].notes = notes
+        writeImageMetadata(library.images[index])
+    }
+
+    /// Deletes an image and its artifacts. Refuses while states reference it.
+    func deleteImage(_ imageID: UUID) throws {
+        let referencingStates = library.states.filter { $0.imageID == imageID }
+        guard referencingStates.isEmpty else {
+            throw LibraryError.imageInUse(imageID, stateCount: referencingStates.count)
+        }
+        guard let index = library.images.firstIndex(where: { $0.id == imageID }) else {
+            throw LibraryError.imageNotFound(imageID)
+        }
+        library.images.remove(at: index)
+        try FileManager.default.removeItem(at: imageDirectory(imageID))
+    }
+
+    // MARK: - States
+
+    /// Creates a state derived from an image with its own RAM/CPU allocation and
+    /// machine identity. The writable overlay is created lazily on first start.
+    func createState(fromImage imageID: UUID,
+                     name: String,
+                     notes: String = "",
+                     cpuCount: Int,
+                     memorySizeBytes: UInt64) throws -> VMState {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw LibraryError.invalidName }
+        guard library.images.contains(where: { $0.id == imageID }) else {
+            throw LibraryError.imageNotFound(imageID)
+        }
+
+        let identifier = VZMacMachineIdentifier()
+        let state = VMState(name: cleanName,
+                            notes: notes,
+                            imageID: imageID,
+                            cpuCount: cpuCount,
+                            memorySizeBytes: memorySizeBytes,
+                            machineIdentifierData: identifier.dataRepresentation)
+        let directory = stateDirectory(state.id)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        do {
+            try identifier.dataRepresentation.write(
+                to: directory.appendingPathComponent("MachineIdentifier.data"))
+        } catch {
+            try? FileManager.default.removeItem(at: directory)
+            throw LibraryError.io("Could not write machine identifier: \(error.localizedDescription)")
+        }
+
+        library.states.append(state)
+        return state
+    }
+
+    func renameState(_ stateID: UUID, to name: String) throws {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw LibraryError.invalidName }
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        library.states[index].name = cleanName
+    }
+
+    func updateState(_ stateID: UUID, notes: String) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        library.states[index].notes = notes
+    }
+
+    /// Updates RAM/CPU/storage allocation. Only allowed while the state's VM is
+    /// stopped; discards any saved machine state because a restore is only valid
+    /// for the configuration that saved it.
+    func configureState(_ stateID: UUID,
+                        cpuCount: Int,
+                        memorySizeBytes: UInt64,
+                        extraDisks: [ExtraDisk]) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+        guard cpuCount >= 1, memorySizeBytes > 0 else {
+            throw LibraryError.io("CPU count must be >= 1 and memory must be positive.")
+        }
+        library.states[index].cpuCount = cpuCount
+        library.states[index].memorySizeBytes = memorySizeBytes
+        library.states[index].extraDisks = extraDisks
+        discardSavedMachineState(stateID: stateID)
+    }
+
+    /// Adds an extra disk to a state's storage allocation and creates its file
+    /// (RAW format, sized via truncate).
+    func addExtraDisk(_ stateID: UUID, sizeBytes: Int64, readOnly: Bool = false) throws -> ExtraDisk {
+        guard sizeBytes > 0 else {
+            throw LibraryError.io("Disk size must be positive.")
+        }
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+
+        let diskID = UUID()
+        let disk = ExtraDisk(id: diskID,
+                             fileName: "ExtraDisk-\(diskID.uuidString).img",
+                             sizeBytes: sizeBytes, readOnly: readOnly)
+        let url = stateDirectory(stateID).appendingPathComponent(disk.fileName)
+        do {
+            try Self.createRawDiskImage(at: url, sizeBytes: sizeBytes)
+        } catch {
+            throw LibraryError.io("Could not create extra disk: \(error.localizedDescription)")
+        }
+        library.states[index].extraDisks.append(disk)
+        return disk
+    }
+
+    /// Removes an extra disk from a state and deletes its file.
+    func removeExtraDisk(_ stateID: UUID, diskID: UUID) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+        guard let diskIndex = library.states[index].extraDisks.firstIndex(where: { $0.id == diskID }) else {
+            throw LibraryError.io("Extra disk \(diskID) is not attached to this state.")
+        }
+        let disk = library.states[index].extraDisks.remove(at: diskIndex)
+        let url = stateDirectory(stateID).appendingPathComponent(disk.fileName)
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Deletes a state and all of its artifacts. Refuses while its VM runs.
+    func deleteState(_ stateID: UUID) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+        library.states.remove(at: index)
+        try FileManager.default.removeItem(at: stateDirectory(stateID))
+    }
+
+    /// Registers a saved machine state file (written by the VM manager) in the
+    /// catalog, replacing any previous save.
+    func setSavedMachineState(_ stateID: UUID, fileName: String) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        library.states[index].savedStateFileName = fileName
+    }
+
+    func discardSavedMachineState(stateID: UUID) {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else { return }
+        guard let fileName = library.states[index].savedStateFileName else { return }
+        library.states[index].savedStateFileName = nil
+        let url = stateDirectory(stateID).appendingPathComponent(fileName)
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    // MARK: - Session leases
+
+    /// Only one active agentic session may be tied to a state at a time.
+    func beginSession(_ stateID: UUID, sessionID: String) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        if let current = library.states[index].activeSessionID {
+            guard current == sessionID else { throw LibraryError.sessionConflict(stateID) }
+            return
+        }
+        library.states[index].activeSessionID = sessionID
+    }
+
+    func endSession(_ stateID: UUID, sessionID: String) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard library.states[index].activeSessionID == sessionID else {
+            throw LibraryError.notTheOwningSession(stateID)
+        }
+        library.states[index].activeSessionID = nil
+    }
+
+    // MARK: - Lookup
+
+    func image(withID id: UUID) -> VMImage? {
+        library.images.first { $0.id == id }
+    }
+
+    func state(withID id: UUID) -> VMState? {
+        library.states.first { $0.id == id }
+    }
+
+    func states(referencing imageID: UUID) -> [VMState] {
+        library.states.filter { $0.imageID == imageID }
+    }
+
+    // MARK: - Persistence
+
+    private func writeImageMetadata(_ image: VMImage) {
+        let url = imageDirectory(image.id).appendingPathComponent("image.json")
+        if let data = try? Self.encoder.encode(image) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    private func persist() {
+        do {
+            try persistLibrary()
+        } catch {
+            if let reloaded = try? Self.loadLibrary(from: baseDirectory) {
+                library = reloaded
+            }
+        }
+    }
+
+    private func persistLibrary() throws {
+        let url = baseDirectory.appendingPathComponent("library.json")
+        let data = try Self.encoder.encode(library)
+        try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+    }
+
+    private static func loadLibrary(from baseDirectory: URL) throws -> Library {
+        let url = baseDirectory.appendingPathComponent("library.json")
+        let data = try Data(contentsOf: url)
+        return try decoder.decode(Library.self, from: data)
+    }
+
+    private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    // MARK: - Disk image helpers
+
+    /// Creates a RAW disk image by truncating an empty file; the Virtualization
+    /// framework accepts RAW images directly.
+    static func createRawDiskImage(at url: URL, sizeBytes: Int64) throws {
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.truncate(atOffset: UInt64(sizeBytes))
+    }
+}
