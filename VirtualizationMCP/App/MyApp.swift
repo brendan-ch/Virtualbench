@@ -4,11 +4,21 @@ import SwiftUI
 struct VirtualizationMCPApp: App {
     @StateObject private var library: LibraryStore
     @StateObject private var vmManager: VMManager
+    @StateObject private var serverSettings: MCPServerSettings
+    @StateObject private var mcpServer: MCPServer
 
     init() {
         let store = LibraryStore(baseDirectory: LibraryStore.defaultBaseDirectory)
+        let settings = MCPServerSettings()
+        let manager = VMManager(library: store)
+        let exchange = ProjectExchange(store: store)
         _library = StateObject(wrappedValue: store)
-        _vmManager = StateObject(wrappedValue: VMManager(library: store))
+        _vmManager = StateObject(wrappedValue: manager)
+        _serverSettings = StateObject(wrappedValue: settings)
+        _mcpServer = StateObject(wrappedValue: MCPServer(library: store,
+                                                         vmManager: manager,
+                                                         exchange: exchange,
+                                                         settings: settings))
     }
 
     var body: some Scene {
@@ -16,6 +26,12 @@ struct VirtualizationMCPApp: App {
             MenuBarContentView()
                 .environmentObject(library)
                 .environmentObject(vmManager)
+                .environmentObject(mcpServer)
+                .task {
+                    if !mcpServer.isRunning {
+                        try? mcpServer.start()
+                    }
+                }
         }
         .menuBarExtraStyle(.window)
 
@@ -26,5 +42,12 @@ struct VirtualizationMCPApp: App {
                 .frame(minWidth: 640, minHeight: 420)
         }
         .defaultSize(width: 780, height: 560)
+
+        Settings {
+            ServerSettingsView()
+                .environmentObject(serverSettings)
+                .environmentObject(mcpServer)
+                .frame(width: 420)
+        }
     }
 }

@@ -410,6 +410,18 @@ SWIFT_CLASS("_TtC22VirtualizationMCPTests14ImageCRUDTests")
 - (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
 @end
 
+/// Regression tests for review findings: stale session leases, corrupt
+/// catalog quarantine, and catalog mutation gating during a running install.
+SWIFT_CLASS("_TtC22VirtualizationMCPTests22LibraryResilienceTests")
+@interface LibraryResilienceTests : XCTestCase
+- (BOOL)testStaleSessionLeasesClearedOnRelaunchAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testCorruptLibraryIsQuarantinedNotWipedAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testInstallGatesBlockImageMutationsAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
 SWIFT_CLASS("_TtC22VirtualizationMCPTests16PersistenceTests")
 @interface PersistenceTests : LibraryStoreTestCase
 - (BOOL)testCatalogRoundTripAcrossStoreInstancesAndReturnError:(NSError * _Nullable * _Nullable)error;

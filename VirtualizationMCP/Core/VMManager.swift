@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -14,6 +15,14 @@ final class VMManager: ObservableObject {
         self.library = library
         library.isStateRunning = { [weak self] stateID in
             self?.controllers[stateID]?.runState.isActive ?? false
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            Task { @MainActor in
+                self.prepareForTermination()
+            }
         }
     }
 
@@ -49,7 +58,23 @@ final class VMManager: ObservableObject {
                                                               store: library,
                                                               manager: self)
         controllers[stateID] = controller
-        try await controller.start(image: image, state: state)
+        do {
+            try await controller.start(image: image, state: state)
+        } catch {
+            // Never leave a lease held by a session whose start failed.
+            if let sessionID {
+                try? library.endSession(stateID, sessionID: sessionID)
+            }
+            throw error
+        }
+    }
+
+    /// Best-effort graceful shutdown of every running VM; called on app
+    /// termination. The guest may or may not finish before the process exits.
+    func prepareForTermination() {
+        for controller in controllers.values where controller.runState.isActive {
+            try? controller.requestStop()
+        }
     }
 
     func requestStop(stateID: UUID) throws {

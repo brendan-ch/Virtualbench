@@ -44,8 +44,8 @@ struct EditStateSheet: View {
                     do {
                         try library.configureState(
                             stateID,
-                            cpuCount: max(1, cpuCount),
-                            memorySizeBytes: UInt64(max(0.5, memoryGiB) * 1_073_741_824),
+                            cpuCount: min(max(1, cpuCount), 64),
+                            memorySizeBytes: CreateStateSheet.memoryBytes(fromGiB: memoryGiB),
                             extraDisks: library.state(withID: stateID)?.extraDisks ?? [])
                         try library.updateState(stateID, notes: notes)
                         dismiss()

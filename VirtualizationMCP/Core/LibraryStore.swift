@@ -20,12 +20,17 @@ final class LibraryStore: ObservableObject {
 
     /// Status of a running macOS restore-image install, for the UI.
     struct InstallStatus: Equatable {
+        var imageID: UUID?
         var imageName: String
         var fractionCompleted: Double
         var stage: String
     }
 
     @Published private(set) var activeInstall: InstallStatus?
+
+    /// The image currently being produced by a restore-image install; catalog
+    /// mutations that would conflict with the installer are rejected.
+    var installingImageID: UUID? { activeInstall?.imageID }
 
     #if DEBUG
     /// Preview-only hook so #Preview blocks can stage install states.
@@ -58,10 +63,32 @@ final class LibraryStore: ObservableObject {
 
     init(baseDirectory: URL) {
         self.baseDirectory = baseDirectory
-        if let loaded = try? Self.loadLibrary(from: baseDirectory) {
-            library = loaded
-        } else {
-            library = Library()
+        var loaded = try? Self.loadLibrary(from: baseDirectory)
+        if loaded == nil {
+            let libraryURL = baseDirectory.appendingPathComponent("library.json")
+            if FileManager.default.fileExists(atPath: libraryURL.path) {
+                let backup = baseDirectory.appendingPathComponent(
+                    "library.corrupt-\(UUID().uuidString).json")
+                try? FileManager.default.moveItem(at: libraryURL, to: backup)
+                NSLog("VirtualizationMCP: corrupt library.json moved to \(backup.lastPathComponent)")
+            }
+            loaded = Library()
+        }
+        library = loaded!
+        for index in library.states.indices where library.states[index].activeSessionID != nil {
+            library.states[index].activeSessionID = nil
+        }
+    }
+
+    /// A corrupt catalog file must never be silently overwritten: it is moved
+    /// aside during init (see init) so it can be inspected or repaired.
+
+    /// Session leases must not survive app relaunches: a crashed session would
+    /// otherwise lock its state forever. Cold start means nothing is running,
+    /// so every recorded lease is stale; init clears them inline.
+    func clearStaleSessionLeases() {
+        for index in library.states.indices where library.states[index].activeSessionID != nil {
+            library.states[index].activeSessionID = nil
         }
     }
 
@@ -98,8 +125,10 @@ final class LibraryStore: ObservableObject {
             throw LibraryError.io("Another macOS install is already running.")
         }
 
-        activeInstall = InstallStatus(imageName: cleanName, fractionCompleted: 0,
+        activeInstall = InstallStatus(imageID: nil, imageName: cleanName,
+                                      fractionCompleted: 0,
                                       stage: "Loading restore image…")
+        var createdImage: VMImage?
         do {
             let restoreImage = try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<VZMacOSRestoreImage, Error>) in
@@ -122,6 +151,8 @@ final class LibraryStore: ObservableObject {
                                 diskFileName: "disk.img",
                                 hardwareModelData: hardwareModel.dataRepresentation,
                                 macOSVersion: versionString)
+            createdImage = image
+            activeInstall?.imageID = image.id
 
             let directory = imageDirectory(image.id)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -162,12 +193,9 @@ final class LibraryStore: ObservableObject {
             writeImageMetadata(image)
             return image
         } catch {
-            if let imageIndex = library.images.firstIndex(where: {
-                $0.name == cleanName && $0.createdAt.timeIntervalSinceNow > -300
-            }) {
-                let failedImage = library.images[imageIndex]
-                library.images.remove(at: imageIndex)
-                try? FileManager.default.removeItem(at: imageDirectory(failedImage.id))
+            if let image = createdImage {
+                library.images.removeAll { $0.id == image.id }
+                try? FileManager.default.removeItem(at: imageDirectory(image.id))
             }
             activeInstall = nil
             throw error
@@ -192,7 +220,7 @@ final class LibraryStore: ObservableObject {
                     }
                 }
             }
-            guard let requirements = restoreImage.mostFeaturefulSupportedConfiguration else {
+            guard restoreImage.mostFeaturefulSupportedConfiguration != nil else {
                 throw LibraryError.io("The latest restore image is not supported on this host.")
             }
             let version = restoreImage.operatingSystemVersion
@@ -205,12 +233,16 @@ final class LibraryStore: ObservableObject {
             let destination = directory
                 .appendingPathComponent("macOS-\(versionString)-\(restoreImage.buildVersion).ipsw")
 
+            if FileManager.default.fileExists(atPath: destination.path) {
+                activeInstall = nil
+                return destination
+            }
+
             let (location, _) = try await URLSession.shared.download(from: restoreImage.url, delegate: nil)
             if FileManager.default.fileExists(atPath: destination.path) {
                 try FileManager.default.removeItem(at: destination)
             }
             try FileManager.default.moveItem(at: location, to: destination)
-            _ = requirements
             activeInstall = nil
             return destination
         } catch {
@@ -255,9 +287,7 @@ final class LibraryStore: ObservableObject {
             throw LibraryError.imageNotFound(imageID)
         }
         library.images[index].name = cleanName
-        if let image = library.images.first(where: { $0.id == imageID }) {
-            writeImageMetadata(image)
-        }
+        writeImageMetadata(library.images[index])
     }
 
     func updateImage(_ imageID: UUID, notes: String) throws {
@@ -268,8 +298,12 @@ final class LibraryStore: ObservableObject {
         writeImageMetadata(library.images[index])
     }
 
-    /// Deletes an image and its artifacts. Refuses while states reference it.
+    /// Deletes an image and its artifacts. Refuses while states reference it
+    /// or while the image is being created by a running install.
     func deleteImage(_ imageID: UUID) throws {
+        guard imageID != installingImageID else {
+            throw LibraryError.io("This image is being created by a running macOS install.")
+        }
         let referencingStates = library.states.filter { $0.imageID == imageID }
         guard referencingStates.isEmpty else {
             throw LibraryError.imageInUse(imageID, stateCount: referencingStates.count)
@@ -294,6 +328,9 @@ final class LibraryStore: ObservableObject {
         guard !cleanName.isEmpty else { throw LibraryError.invalidName }
         guard library.images.contains(where: { $0.id == imageID }) else {
             throw LibraryError.imageNotFound(imageID)
+        }
+        guard imageID != installingImageID else {
+            throw LibraryError.io("This image is being created by a running macOS install.")
         }
 
         let identifier = VZMacMachineIdentifier()
@@ -461,20 +498,29 @@ final class LibraryStore: ObservableObject {
 
     private func writeImageMetadata(_ image: VMImage) {
         let url = imageDirectory(image.id).appendingPathComponent("image.json")
-        if let data = try? Self.encoder.encode(image) {
-            try? data.write(to: url, options: .atomic)
+        do {
+            let data = try Self.encoder.encode(image)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            NSLog("VirtualizationMCP: failed to write image metadata: \(error)")
         }
     }
 
     private func persist() {
+        guard !isPersisting else { return }
+        isPersisting = true
+        defer { isPersisting = false }
         do {
             try persistLibrary()
         } catch {
-            if let reloaded = try? Self.loadLibrary(from: baseDirectory) {
-                library = reloaded
-            }
+            // Keep the in-memory catalog authoritative; surface the failure on
+            // the next attempt. Never roll back here: assigning `library`
+            // re-enters didSet and would recurse.
+            NSLog("VirtualizationMCP: failed to persist catalog: \(error)")
         }
     }
+
+    private var isPersisting = false
 
     private func persistLibrary() throws {
         let url = baseDirectory.appendingPathComponent("library.json")

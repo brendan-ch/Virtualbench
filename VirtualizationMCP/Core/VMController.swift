@@ -60,7 +60,7 @@ final class VMController: NSObject {
                FileManager.default.fileExists(
                    atPath: store.stateDirectory(state.id)
                        .appendingPathComponent(savedFileName).path) {
-                await restore(machine: machine, state: state)
+                try await restore(machine: machine, state: state)
             } else {
                 try await boot(machine: machine)
             }
@@ -87,7 +87,7 @@ final class VMController: NSObject {
         }
     }
 
-    private func restore(machine: VZVirtualMachine, state: VMState) async {
+    private func restore(machine: VZVirtualMachine, state: VMState) async throws {
         guard let store else { return }
         let savedURL = store.stateDirectory(state.id)
             .appendingPathComponent(state.savedStateFileName ?? "saved.vzvmsave")
@@ -107,7 +107,17 @@ final class VMController: NSObject {
                     }
                 }
             } catch {
+                // A restored-but-paused VM is a fully materialized zombie: stop
+                // it and release the controller so the running count stays honest.
+                store.discardSavedMachineState(stateID: state.id)
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    machine.stop { _ in continuation.resume() }
+                }
+                self.machine = nil
+                manager?.controllerDidStop(stateID: stateID)
                 runState = .error("Resume after restore failed: \(error.localizedDescription)")
+                throw LibraryError.stateBusy(state.id,
+                                             reason: "resume after restore failed: \(error.localizedDescription)")
             }
         } else {
             // The saved state no longer matches the disk; boot fresh instead.
@@ -141,18 +151,24 @@ final class VMController: NSObject {
         guard let machine, runState.isActive else {
             throw LibraryError.stateBusy(stateID, reason: "VM is not running")
         }
+        let previousState = runState
         runState = .stopping
-        try await withCheckedThrowingContinuation { continuation in
-            machine.stop { error in
-                switch error {
-                case nil: continuation.resume()
-                case .some(let error): continuation.resume(throwing: error)
+        do {
+            try await withCheckedThrowingContinuation { continuation in
+                machine.stop { error in
+                    switch error {
+                    case nil: continuation.resume()
+                    case .some(let error): continuation.resume(throwing: error)
+                    }
                 }
             }
+            runState = .idle
+            self.machine = nil
+            manager?.controllerDidStop(stateID: stateID)
+        } catch {
+            runState = previousState
+            throw error
         }
-        runState = .idle
-        self.machine = nil
-        manager?.controllerDidStop(stateID: stateID)
     }
 
     /// Pauses the VM, writes its full machine state, then resumes running.
@@ -162,17 +178,18 @@ final class VMController: NSObject {
             throw LibraryError.stateBusy(stateID, reason: "VM must be running to save state")
         }
         guard let store else { return }
-        runState = .paused
 
-        try await withCheckedThrowingContinuation { continuation in
-            machine.pause { result in
-                switch result {
-                case .success: continuation.resume()
-                case .failure(let error): continuation.resume(throwing: error)
+        do {
+            try await withCheckedThrowingContinuation { continuation in
+                machine.pause { result in
+                    switch result {
+                    case .success: continuation.resume()
+                    case .failure(let error): continuation.resume(throwing: error)
+                    }
                 }
             }
-        }
-        do {
+            runState = .paused
+
             let saveURL = store.stateDirectory(stateID).appendingPathComponent("saved.vzvmsave")
             try await withCheckedThrowingContinuation { continuation in
                 machine.saveMachineStateTo(url: saveURL) { error in
@@ -186,9 +203,14 @@ final class VMController: NSObject {
             try await resume()
             runState = .running
         } catch {
-            // Saving failed: get back to a running state and surface the error.
-            try? await resume()
-            runState = .running
+            // Recover the run-state machine before surfacing the error: get
+            // back to running, or destructively stop a stuck paused VM.
+            do {
+                try await resume()
+                runState = .running
+            } catch {
+                try? await forceStop()
+            }
             throw error
         }
     }

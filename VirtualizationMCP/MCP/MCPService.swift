@@ -1,0 +1,322 @@
+import Foundation
+
+/// Implements the MCP protocol surface over JSON-RPC: initialize handshake,
+/// ping, tools/list, tools/call. Tool implementations act on the library, the
+/// VM manager and the project exchange.
+@MainActor
+final class MCPService {
+    static let protocolVersion = "2025-06-18"
+    static let serverName = "VirtualizationMCP"
+
+    private let library: LibraryStore
+    private let vmManager: VMManager
+    private let exchange: ProjectExchange
+
+    init(library: LibraryStore, vmManager: VMManager, exchange: ProjectExchange) {
+        self.library = library
+        self.vmManager = vmManager
+        self.exchange = exchange
+    }
+
+    /// Handles one incoming JSON-RPC message. Returns nil for notifications
+    /// (messages without an id that require no reply).
+    func handle(_ payload: Data) async -> JSONRPCResponse? {
+        guard let request = try? JSONDecoder().decode(JSONRPCRequest.self, from: payload) else {
+            return JSONRPCResponse.failure(id: nil, code: -32700, message: "Parse error")
+        }
+        return await handle(request: request)
+    }
+
+    func handle(request: JSONRPCRequest) async -> JSONRPCResponse? {
+        switch request.method {
+        case "initialize":
+            return initialize(request)
+        case "ping":
+            return .success(id: request.id, .object([:]))
+        case "tools/list":
+            return toolsList(request)
+        case "tools/call":
+            return await toolsCall(request)
+        default:
+            guard request.id != nil else { return nil }
+            return .failure(id: request.id, code: -32601,
+                            message: "Method not found: \(request.method)")
+        }
+    }
+
+    private func initialize(_ request: JSONRPCRequest) -> JSONRPCResponse {
+        let requestedVersion = request.params?.objectValue?["protocolVersion"]?.stringValue
+        let version = (requestedVersion != nil) ? requestedVersion! : Self.protocolVersion
+        let result: JSONValue = .object([
+            "protocolVersion": .string(version),
+            "capabilities": .object([
+                "tools": .object(["listChanged": .bool(false)]),
+            ]),
+            "serverInfo": .object([
+                "name": .string(Self.serverName),
+                "version": .string("1.0"),
+            ]),
+        ])
+        return .success(id: request.id, result)
+    }
+
+    private func toolsList(_ request: JSONRPCRequest) -> JSONRPCResponse {
+        let tools: [JSONValue] = MCPTool.all.map { tool in
+            .object([
+                "name": .string(tool.name),
+                "description": .string(tool.description),
+                "inputSchema": tool.inputSchema,
+            ])
+        }
+        return .success(id: request.id, .object(["tools": .array(tools)]))
+    }
+
+    private func toolsCall(_ request: JSONRPCRequest) async -> JSONRPCResponse? {
+        guard let params = request.params?.objectValue,
+              let name = params["name"]?.stringValue else {
+            return .failure(id: request.id, code: -32602,
+                            message: "tools/call requires a tool name")
+        }
+        guard let tool = MCPTool.all.first(where: { $0.name == name }) else {
+            return .failure(id: request.id, code: -32602,
+                            message: "Unknown tool: \(name)")
+        }
+        let arguments = params["arguments"]?.objectValue ?? [:]
+
+        do {
+            let result = try await run(tool: tool, arguments: arguments)
+            return .success(id: request.id, .object([
+                "content": .array([.object([
+                    "type": .string("text"),
+                    "text": .string(result),
+                ])]),
+                "isError": .bool(false),
+            ]))
+        } catch {
+            let text = (error as? LibraryError)?.errorDescription
+                ?? error.localizedDescription
+            return .success(id: request.id, .object([
+                "content": .array([.object([
+                    "type": .string("text"),
+                    "text": .string(text),
+                ])]),
+                "isError": .bool(true),
+            ]))
+        }
+    }
+
+    // MARK: - Tool execution
+
+    private func run(tool: MCPTool, arguments: [String: JSONValue]) async throws -> String {
+        switch tool {
+        case .listImages: return try runListImages()
+        case .listStates: return try runListStates()
+        case .startVM: return try await runStartVM(arguments)
+        case .stopVM: return try await runStopVM(arguments)
+        case .uploadProject: return try runUploadProject(arguments)
+        case .attachProject: return try runAttachProject(arguments)
+        case .detachProject: return try runDetachProject(arguments)
+        case .listProjects: return try runListProjects()
+        }
+    }
+
+    private func runListImages() throws -> String {
+        let images = library.library.images.map { image -> JSONValue in
+            var entry: [String: JSONValue] = [
+                "id": .string(image.id.uuidString),
+                "name": .string(image.name),
+                "created_at": .string(iso(image.createdAt)),
+            ]
+            if let version = image.macOSVersion {
+                entry["macos_version"] = .string(version)
+            }
+            return .object(entry)
+        }
+        return JSONValue.array(images).encodedString
+    }
+
+    private func runListStates() throws -> String {
+        let states = library.library.states.map { state -> JSONValue in
+            .object([
+                "id": .string(state.id.uuidString),
+                "name": .string(state.name),
+                "image_id": .string(state.imageID.uuidString),
+                "cpu_count": .number(Double(state.cpuCount)),
+                "memory_bytes": .number(Double(state.memorySizeBytes)),
+                "extra_disks": .number(Double(state.extraDisks.count)),
+                "has_saved_state": .bool(state.savedStateFileName != nil),
+                "active_session": state.activeSessionID.map { .string($0) } ?? .null,
+                "running": .bool(vmManager.runState(for: state.id).isActive),
+                "guest_mount_hint": .string("Exchange share appears in the guest under /Volumes/vmex"),
+            ])
+        }
+        return JSONValue.array(states).encodedString
+    }
+
+    private func runStartVM(_ arguments: [String: JSONValue]) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        try await vmManager.start(stateID: stateID, sessionID: arguments["session_id"]?.stringValue)
+        return "VM state \(stateID.uuidString) is running."
+    }
+
+    private func runStopVM(_ arguments: [String: JSONValue]) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        if arguments["save"]?.boolValue == true {
+            try await vmManager.saveMachineState(stateID: stateID)
+        }
+        try vmManager.requestStop(stateID: stateID)
+        return "Guest shutdown requested for \(stateID.uuidString)."
+    }
+
+    private func runUploadProject(_ arguments: [String: JSONValue]) throws -> String {
+        let name = try stringArgument(arguments["name"], "name")
+        let archive = try base64Argument(arguments["archive_base64"])
+        let target = try exchange.uploadProject(name: name, archiveData: archive)
+        return "Uploaded to \(target.path). Guests see it at "
+               + ProjectExchange.guestPath(for: "Uploads/\(target.lastPathComponent)")
+    }
+
+    private func runAttachProject(_ arguments: [String: JSONValue]) throws -> String {
+        let name = try stringArgument(arguments["name"], "name")
+        let hostPath = arguments["host_path"]?.stringValue
+        let guestPath = try exchange.attachProject(
+            name: name,
+            hostPath: hostPath.map { URL(fileURLWithPath: $0) })
+        return "Attached \u{201C}\(name)\u{201D}. Guest path: \(guestPath)"
+    }
+
+    private func runDetachProject(_ arguments: [String: JSONValue]) throws -> String {
+        let name = try stringArgument(arguments["name"], "name")
+        try exchange.detachProject(name: name)
+        return "Detached \u{201C}\(name)\u{201D}."
+    }
+
+    private func runListProjects() throws -> String {
+        return JSONValue.object([
+            "attached": .array(exchange.listProjects().map { JSONValue.string($0) }),
+            "uploads": .array(exchange.listUploads().map { JSONValue.string($0) }),
+        ]).encodedString
+    }
+
+    // MARK: - Argument helpers
+
+    private func stringArgument(_ value: JSONValue?, _ name: String) throws -> String {
+        guard let value = value?.stringValue, !value.isEmpty else {
+            throw LibraryError.io("Missing required string argument: \(name)")
+        }
+        return value
+    }
+
+    private func base64Argument(_ value: JSONValue?) throws -> Data {
+        guard let base64 = value?.stringValue else {
+            throw LibraryError.io("Missing required argument: archive_base64")
+        }
+        guard let data = Data(base64Encoded: base64), !data.isEmpty else {
+            throw LibraryError.io("archive_base64 is not valid base64.")
+        }
+        return data
+    }
+
+    private func uuidArgument(_ value: JSONValue?) throws -> UUID {
+        guard let string = value?.stringValue, let uuid = UUID(uuidString: string) else {
+            throw LibraryError.io("state_id must be a valid UUID (see list_states).")
+        }
+        return uuid
+    }
+
+    private func iso(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        return formatter.string(from: date)
+    }
+}
+
+/// Tool descriptors shared by tools/list and dispatch.
+enum MCPTool {
+    /// Explicit list: protocol-derived `allCases` synthesis is unreliable under
+    /// MainActor default isolation.
+    static var all: [MCPTool] {
+        [.listImages, .listStates, .startVM, .stopVM,
+         .uploadProject, .attachProject, .detachProject, .listProjects]
+    }
+
+    case listImages
+    case listStates
+    case startVM
+    case stopVM
+    case uploadProject
+    case attachProject
+    case detachProject
+    case listProjects
+
+    var name: String {
+        switch self {
+        case .listImages: return "list_images"
+        case .listStates: return "list_states"
+        case .startVM: return "start_vm"
+        case .stopVM: return "stop_vm"
+        case .uploadProject: return "upload_project"
+        case .attachProject: return "attach_project"
+        case .detachProject: return "detach_project"
+        case .listProjects: return "list_projects"
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .listImages:
+            return "List VM images (OS-only base disks) available in the library."
+        case .listStates:
+            return "List VM states (runnable environments) with their IDs and status."
+        case .startVM:
+            return "Start a VM state. Optionally claim its single agentic session lease with session_id."
+        case .stopVM:
+            return "Gracefully stop a VM state. Set save=true to save the machine state first."
+        case .uploadProject:
+            return "Upload the exact state of a project as a base64-encoded tar (optionally gzipped) archive; it is materialized into the shared Exchange directory visible to VMs."
+        case .attachProject:
+            return "Attach a project to the shared directory by symlink: either a previously uploaded project (no host_path) or a directory path on this machine (host_path). No files are copied."
+        case .detachProject:
+            return "Remove a project attachment from the shared directory."
+        case .listProjects:
+            return "List attached projects and uploaded projects."
+        }
+    }
+
+    var inputSchema: JSONValue {
+        var properties: [String: JSONValue] = [:]
+        var required: [JSONValue] = []
+
+        switch self {
+        case .listImages, .listStates, .listProjects:
+            break
+        case .startVM:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["session_id"] = .object(["type": .string("string")])
+            required = [.string("state_id")]
+        case .stopVM:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["save"] = .object(["type": .string("boolean")])
+            required = [.string("state_id")]
+        case .uploadProject:
+            properties["name"] = .object(["type": .string("string")])
+            properties["archive_base64"] = .object(["type": .string("string")])
+            required = [.string("name"), .string("archive_base64")]
+        case .attachProject:
+            properties["name"] = .object(["type": .string("string")])
+            properties["host_path"] = .object(["type": .string("string")])
+            required = [.string("name")]
+        case .detachProject:
+            properties["name"] = .object(["type": .string("string")])
+            required = [.string("name")]
+        }
+
+        var schema: [String: JSONValue] = [
+            "type": .string("object"),
+            "properties": .object(properties),
+        ]
+        if !required.isEmpty {
+            schema["required"] = .array(required)
+        }
+        return .object(schema)
+    }
+}

@@ -197,17 +197,24 @@ enum VMConfigurationBuilder {
             throw VMConfigurationError.clampingFailed("CPU count must be at least 1.")
         }
         // macOS guests require at least 2 vCPUs and memory in 1 MiB granularity
-        // with a 4 GiB floor in practice.
+        // with a 4 GiB floor in practice. Use saturating arithmetic: extreme
+        // input values must not trap.
         let clampedCPU = max(2, cpuCount % 2 == 0 ? cpuCount : cpuCount + 1)
         let minimumMemory = UInt64(4) * 1_048_576 * 1_048_576
-        let roundedMemory = ((memorySizeBytes + 1_048_575) / 1_048_576) * 1_048_576
+        let roundedMemory: UInt64
+        if memorySizeBytes > UInt64.max - 1_048_575 {
+            roundedMemory = UInt64.max
+        } else {
+            roundedMemory = ((memorySizeBytes + 1_048_575) / 1_048_576) * 1_048_576
+        }
         let clampedMemory = max(minimumMemory, roundedMemory)
         return (clampedCPU, clampedMemory)
     }
 
     /// Deterministic, locally administered MAC derived from the machine
-    /// identifier so a state keeps its DHCP lease across restarts and no two
-    /// states ever share one while running concurrently.
+    /// identifier so a state keeps its DHCP lease across restarts. The 3-byte
+    /// XOR-fold makes collisions unlikely for realistic library sizes but does
+    /// not guarantee uniqueness across arbitrarily many states.
     private static func makeNetworkDevice(state: VMState) -> VZVirtioNetworkDeviceConfiguration {
         let device = VZVirtioNetworkDeviceConfiguration()
         let data = state.machineIdentifierData

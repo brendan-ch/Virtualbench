@@ -55,7 +55,7 @@ struct CreateImageFromRestoreSheet: View {
                                         ? restoreImageURL.deletingPathExtension().lastPathComponent
                                         : name,
                                     restoreImageURL: restoreImageURL,
-                                    diskSizeBytes: Int64(max(16, diskGiB) * 1_073_741_824))
+                                    diskSizeBytes: Int64(min(max(16, diskGiB), 2048) * 1_073_741_824))
                                 dismiss()
                             } catch {
                                 installStarted = false
@@ -89,7 +89,8 @@ struct CreateImageFromRestoreSheet: View {
     let store = LibraryStore(
         baseDirectory: URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("preview-restore-\(UUID().uuidString)"))
-    store.setActiveInstallForPreview(LibraryStore.InstallStatus(imageName: "macOS 27.2",
+    store.setActiveInstallForPreview(LibraryStore.InstallStatus(imageID: nil,
+                                                               imageName: "macOS 27.2",
                                                                fractionCompleted: 0.42,
                                                                stage: "Installing macOS…"))
     return CreateImageFromRestoreSheet(

@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuBarContentView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var vmManager: VMManager
+    @EnvironmentObject private var mcpServer: MCPServer
     @Environment(\.openWindow) private var openWindow
     @State private var errorMessage: String?
 
@@ -17,13 +18,37 @@ struct MenuBarContentView: View {
                 }
             }
             Divider()
+            Toggle("MCP Server", isOn: Binding(
+                get: { mcpServer.isRunning },
+                set: { on in
+                    if on {
+                        run { try mcpServer.start() }
+                    } else {
+                        mcpServer.stop()
+                    }
+                }))
+            if mcpServer.isRunning {
+                Text("http://\(mcpServer.boundAddress ?? "")/mcp")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+            }
             Button("Open Manager…") {
                 openWindow(id: "manager")
                 NSApp.activate()
             }
             .keyboardShortcut("o")
+            if library.activeInstall != nil {
+                Text("macOS install running — quitting is blocked.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
             Button("Quit") {
-                NSApplication.shared.terminate(nil)
+                if library.activeInstall != nil {
+                    errorMessage = "A macOS install is in progress. Wait for it to finish before quitting."
+                } else {
+                    vmManager.prepareForTermination()
+                    NSApplication.shared.terminate(nil)
+                }
             }
             .keyboardShortcut("q")
         }
@@ -50,18 +75,26 @@ struct MenuBarContentView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            HStack(spacing: 4) {
+            Group {
                 if runState.isActive {
                     Button("Save") {
                         run {
                             try await vmManager.saveMachineState(stateID: state.id)
                         }
                     }
-                    Button("Stop") {
-                        run {
-                            try vmManager.requestStop(stateID: state.id)
+                    Menu("Stop") {
+                        Button("Stop") {
+                            run {
+                                try vmManager.requestStop(stateID: state.id)
+                            }
+                        }
+                        Button("Force Stop", role: .destructive) {
+                            run {
+                                try await vmManager.forceStop(stateID: state.id)
+                            }
                         }
                     }
+                    .fixedSize()
                 } else {
                     Button("Start") {
                         run {

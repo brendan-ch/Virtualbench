@@ -16,6 +16,16 @@
     "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.swiftdeps",
     "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp~partial.swiftmodule"
   },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/CreateImageFromRestoreSheet.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet~partial.swiftmodule"
+  },
   "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/CreateStateSheet.swift" : {
     "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.swiftconstvalues",
     "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.d",
@@ -86,6 +96,16 @@
     "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.swiftdeps",
     "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport~partial.swiftmodule"
   },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/ServerSettingsView.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView~partial.swiftmodule"
+  },
   "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/StatesSectionView.swift" : {
     "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.swiftconstvalues",
     "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.d",
@@ -145,6 +165,66 @@
     "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.o",
     "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftdeps",
     "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager~partial.swiftmodule"
+  },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/JSONRPC.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC~partial.swiftmodule"
+  },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/MCPServer.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer~partial.swiftmodule"
+  },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/MCPService.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService~partial.swiftmodule"
+  },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/ProjectExchange.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange~partial.swiftmodule"
+  },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/DiskImageStackingTests.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests~partial.swiftmodule"
+  },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/LibraryResilienceTests.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests~partial.swiftmodule"
   },
   "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/LibraryStoreTests.swift" : {
     "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftconstvalues",

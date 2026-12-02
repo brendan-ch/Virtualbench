@@ -30,8 +30,8 @@ struct CreateStateSheet: View {
                         _ = try library.createState(
                             fromImage: image.id,
                             name: name,
-                            cpuCount: max(1, cpuCount),
-                            memorySizeBytes: UInt64(max(0.5, memoryGiB) * 1_073_741_824))
+                            cpuCount: min(max(1, cpuCount), 64),
+                            memorySizeBytes: Self.memoryBytes(fromGiB: memoryGiB))
                         dismiss()
                     } catch {
                         errorMessage = error.localizedDescription
@@ -45,6 +45,12 @@ struct CreateStateSheet: View {
         }
         .padding(16)
         .frame(width: 380)
+    }
+
+    /// Clamped conversion so a typed extreme value can never trap on
+    /// `UInt64(Double)` overflow.
+    static func memoryBytes(fromGiB giB: Double) -> UInt64 {
+        UInt64((min(max(0.5, giB), 2048)) * 1_073_741_824)
     }
 }
 
