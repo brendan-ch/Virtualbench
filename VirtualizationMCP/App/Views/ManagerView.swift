@@ -10,23 +10,13 @@ struct ManagerView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Section", selection: $section) {
-                Text("Images").tag(Section.images)
-                Text("States").tag(Section.states)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(8)
-
-            Divider()
-
-            switch section {
-            case .images:
-                ImagesSectionView()
-            case .states:
-                StatesSectionView()
-            }
+        TabView(selection: $section) {
+            ImagesSectionView()
+                .tabItem { Label("Images", systemImage: "opticaldisc") }
+                .tag(Section.images)
+            StatesSectionView()
+                .tabItem { Label("States", systemImage: "cpu") }
+                .tag(Section.states)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -35,6 +25,16 @@ struct ManagerView: View {
 #Preview("Manager") {
     ManagerView()
         .environmentObject(previewLibrary())
+        .frame(width: 780, height: 560)
+}
+
+#Preview("Manager – Downloading") {
+    let store = previewLibrary()
+    store.setActiveInstallForPreview(LibraryStore.InstallStatus(
+        imageName: "macOS 27.2", fractionCompleted: 0.37,
+        stage: "Downloading restore image (27.2)…", isDownload: true))
+    return ManagerView()
+        .environmentObject(store)
         .frame(width: 780, height: 560)
 }
 

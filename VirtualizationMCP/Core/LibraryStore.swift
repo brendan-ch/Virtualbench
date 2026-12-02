@@ -24,6 +24,9 @@ final class LibraryStore: ObservableObject {
         var imageName: String
         var fractionCompleted: Double
         var stage: String
+        /// True while a restore image is being downloaded (fractionCompleted
+        /// is only meaningful once the remote size is known).
+        var isDownload: Bool = false
     }
 
     @Published private(set) var activeInstall: InstallStatus?
@@ -204,12 +207,14 @@ final class LibraryStore: ObservableObject {
 
     /// Downloads the latest macOS restore image supported by this host into
     /// the library and returns the local file URL for `createImageFromRestoreImage`.
+    /// Progress is reported through `activeInstall`; cancelling the enclosing
+    /// Task aborts the download and cleans up.
     func downloadLatestRestoreImage() async throws -> URL {
         guard activeInstall == nil else {
             throw LibraryError.io("Another macOS download or install is already running.")
         }
         activeInstall = InstallStatus(imageName: "Latest macOS", fractionCompleted: -1,
-                                      stage: "Fetching restore image catalog…")
+                                      stage: "Fetching restore image catalog…", isDownload: true)
         do {
             let restoreImage = try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<VZMacOSRestoreImage, Error>) in
@@ -238,7 +243,11 @@ final class LibraryStore: ObservableObject {
                 return destination
             }
 
-            let (location, _) = try await URLSession.shared.download(from: restoreImage.url, delegate: nil)
+            let location = try await Self.downloadFile(from: restoreImage.url) {
+                [weak self] written, expected in
+                guard let self, expected > 0 else { return }
+                self.activeInstall?.fractionCompleted = Double(written) / Double(expected)
+            }
             if FileManager.default.fileExists(atPath: destination.path) {
                 try FileManager.default.removeItem(at: destination)
             }
@@ -248,6 +257,104 @@ final class LibraryStore: ObservableObject {
         } catch {
             activeInstall = nil
             throw error
+        }
+    }
+
+    /// Performs a URLSession download with progress reporting; cancelling the
+    /// surrounding Task cancels the underlying download task.
+    private static func downloadFile(
+        from url: URL,
+        onProgress: @escaping @MainActor @Sendable (Int64, Int64) -> Void
+    ) async throws -> URL {
+        let delegate = RestoreImageDownloadDelegate(onProgress: onProgress)
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let task = session.downloadTask(with: url)
+        task.resume()
+        return try await withTaskCancellationHandler(operation: {
+            try await delegate.completion()
+        }, onCancel: {
+            task.cancel()
+        })
+    }
+
+    /// Bridges a URLSession download task into async/await: forwards progress
+    /// to a MainActor callback and yields the (moved) temporary file URL on
+    /// completion. All state is guarded by `lock` because the delegate methods
+    /// run on the session's queue.
+    private final class RestoreImageDownloadDelegate: NSObject, URLSessionDownloadDelegate,
+                                                       @unchecked Sendable {
+        nonisolated private let onProgress: @MainActor @Sendable (Int64, Int64) -> Void
+        nonisolated private let lock = NSLock()
+        nonisolated(unsafe) private var downloadedFile: URL?
+        nonisolated(unsafe) private var result: Result<URL, Error>?
+        nonisolated(unsafe) private var continuation: CheckedContinuation<URL, Error>?
+
+        nonisolated init(onProgress: @escaping @MainActor @Sendable (Int64, Int64) -> Void) {
+            self.onProgress = onProgress
+        }
+
+        nonisolated func completion() async throws -> URL {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.lock()
+                defer { lock.unlock() }
+                if let result {
+                    continuation.resume(with: result)
+                } else {
+                    self.continuation = continuation
+                }
+            }
+        }
+
+        nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                                    didWriteData bytesWritten: Int64,
+                                    totalBytesWritten: Int64,
+                                    totalBytesExpectedToWrite: Int64) {
+            let progress = onProgress
+            Task { @MainActor in
+                progress(totalBytesWritten, totalBytesExpectedToWrite)
+            }
+        }
+
+        nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                                    didFinishDownloadingTo location: URL) {
+            // The temporary file is deleted when this method returns; move it
+            // to a stable location first.
+            let stable = FileManager.default.temporaryDirectory
+                .appendingPathComponent("restore-image-\(UUID().uuidString).ipsw")
+            try? FileManager.default.moveItem(at: location, to: stable)
+            lock.lock()
+            downloadedFile = stable
+            lock.unlock()
+        }
+
+        nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
+                                    didCompleteWithError error: Error?) {
+            let outcome: Result<URL, Error>
+            if let error {
+                lock.lock()
+                let file = downloadedFile
+                lock.unlock()
+                if let file { try? FileManager.default.removeItem(at: file) }
+                outcome = .failure(error)
+            } else {
+                lock.lock()
+                let file = downloadedFile
+                lock.unlock()
+                if let file {
+                    outcome = .success(file)
+                } else {
+                    outcome = .failure(URLError(.badServerResponse))
+                }
+            }
+            lock.lock()
+            result = outcome
+            let continuation = self.continuation
+            self.continuation = nil
+            lock.unlock()
+            if let continuation {
+                continuation.resume(with: outcome)
+            }
         }
     }
 

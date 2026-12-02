@@ -1,249 +1,249 @@
 {
   "" : {
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary.dia",
-    "emit-module-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary-emit-module.d",
-    "emit-module-diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary-emit-module.dia",
-    "pch" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary-Bridging-header.pch",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary.swiftdeps"
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary.dia",
+    "emit-module-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary-emit-module.dia",
+    "pch" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VirtualizationMCPTests-primary.swiftdeps"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/MyApp.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/MyApp.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/CreateImageFromRestoreSheet.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/CreateImageFromRestoreSheet.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/CreateStateSheet.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/CreateStateSheet.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/EditStateSheet.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/EditStateSheet.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EditStateSheet~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/EmptyHintView.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/EmptyHintView.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/EmptyHintView~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/ImagesSectionView.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/ImagesSectionView.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ImagesSectionView~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/ManagerView.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/ManagerView.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ManagerView~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/MenuBarContentView.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/MenuBarContentView.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MenuBarContentView~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/PreviewSupport.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/PreviewSupport.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/PreviewSupport~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/ServerSettingsView.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/ServerSettingsView.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ServerSettingsView~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/StatesSectionView.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/App/Views/StatesSectionView.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/StatesSectionView~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/Core/LibraryStore.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/Core/LibraryStore.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStore~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/Core/Models.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/Core/Models.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/Models~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/Core/VMConfigurationBuilder.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/Core/VMConfigurationBuilder.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMConfigurationBuilder~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/Core/VMController.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/Core/VMController.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMController~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/Core/VMManager.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/Core/VMManager.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/JSONRPC.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/MCP/JSONRPC.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/MCPServer.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/MCP/MCPServer.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/MCPService.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/MCP/MCPService.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPService~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/MCP/ProjectExchange.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCP/MCP/ProjectExchange.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/ProjectExchange~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/DiskImageStackingTests.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCPTests/DiskImageStackingTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/LibraryResilienceTests.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCPTests/LibraryResilienceTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/LibraryStoreTests.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/VirtualizationMCPTests/LibraryStoreTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests~partial.swiftmodule"
   },
-  "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/DerivedSources/GeneratedAssetSymbols.swift" : {
-    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftconstvalues",
-    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.d",
-    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.dia",
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/DerivedSources/GeneratedAssetSymbols.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.dia",
     "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
-    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
-    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
-    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftdeps",
-    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols~partial.swiftmodule"
+    "llvm-bc" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/manager-ui-improvements/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GeneratedAssetSymbols~partial.swiftmodule"
   }
 }
