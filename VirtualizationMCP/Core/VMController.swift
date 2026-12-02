@@ -28,6 +28,12 @@ enum VMRunState: Equatable {
 final class VMController: NSObject {
     let stateID: UUID
     private(set) var machine: VZVirtualMachine?
+
+    /// Read-only access to the live machine for display windows. Never
+    /// triggers or gates the VM lifecycle: a window is purely a viewer.
+    func displayMachine() -> VZVirtualMachine? {
+        machine
+    }
     @Published private(set) var runState: VMRunState = .idle
 
     private weak var store: LibraryStore?

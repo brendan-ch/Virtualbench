@@ -38,6 +38,15 @@ struct VirtualizationMCPApp: App {
         }
         .defaultSize(width: 780, height: 560)
 
+        WindowGroup(id: "vm-display", for: UUID.self) { $displayStateID in
+            if let stateID = displayStateID {
+                VMDisplayWindowView(stateID: stateID)
+                    .environmentObject(library)
+                    .environmentObject(vmManager)
+            }
+        }
+        .defaultSize(width: 960, height: 640)
+
         Settings {
             ServerSettingsView()
                 .environmentObject(serverSettings)

@@ -7,6 +7,7 @@ struct StatesSectionView: View {
     @State private var renameTarget: VMState?
     @State private var renameText = ""
     @State private var deleteTarget: VMState?
+    @State private var resetTarget: VMState?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -37,7 +38,8 @@ struct StatesSectionView: View {
                                  renameTarget = state
                                  renameText = state.name
                              },
-                             onDelete: { deleteTarget = state })
+                             onDelete: { deleteTarget = state },
+                     onReset: { resetTarget = state })
                 }
             }
         }
@@ -67,6 +69,17 @@ struct StatesSectionView: View {
                 deleteTarget = nil
             }
         }
+        .confirmationDialog(
+            "Reset state \u{201C}\(resetTarget?.name ?? "")\u{201D} to fresh? "
+            + "Everything the guest wrote to its disk is discarded.",
+            isPresented: Binding(get: { resetTarget != nil },
+                                 set: { if !$0 { resetTarget = nil } }),
+            titleVisibility: .visible) {
+            Button("Reset to Fresh", role: .destructive) {
+                run { try library.resetStateToFresh(resetTarget!.id) }
+                resetTarget = nil
+            }
+        }
         .alert("Error", isPresented: Binding(get: { errorMessage != nil },
                                             set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -86,11 +99,13 @@ struct StatesSectionView: View {
 
 private struct StateRow: View {
     @EnvironmentObject private var library: LibraryStore
+    @Environment(\.openWindow) private var openWindow
     let state: VMState
     let imageName: String
     let onEdit: () -> Void
     let onRename: () -> Void
     let onDelete: () -> Void
+    let onReset: () -> Void
 
     private var memoryGiB: String {
         String(format: "%.1f GiB", Double(state.memorySizeBytes) / 1_073_741_824)
@@ -110,10 +125,16 @@ private struct StateRow: View {
             }
             Spacer()
             Menu {
+                Button("Show Display…") {
+                    openWindow(id: "vm-display", value: state.id)
+                    NSApp.activate()
+                }
+                .disabled(!library.isStateRunning(state.id))
                 Button("Edit…", action: onEdit)
                 Button("Rename…", action: onRename)
                 Divider()
-                Button("Delete…", action: onDelete)
+                Button("Reset to Fresh…", action: onReset)
+                Button("Delete…", role: .destructive, action: onDelete)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }

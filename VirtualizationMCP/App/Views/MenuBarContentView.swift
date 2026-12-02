@@ -77,6 +77,10 @@ struct MenuBarContentView: View {
             Spacer()
             Group {
                 if runState.isActive {
+                    Button("Display") {
+                        openWindow(id: "vm-display", value: state.id)
+                        NSApp.activate()
+                    }
                     Button("Save") {
                         run {
                             try await vmManager.saveMachineState(stateID: state.id)

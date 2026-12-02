@@ -11,11 +11,13 @@ final class MCPService {
     private let library: LibraryStore
     private let vmManager: VMManager
     private let exchange: ProjectExchange
+    private let sshKeys: SSHKeyStore
 
     init(library: LibraryStore, vmManager: VMManager, exchange: ProjectExchange) {
         self.library = library
         self.vmManager = vmManager
         self.exchange = exchange
+        self.sshKeys = SSHKeyStore(baseDirectory: library.baseDirectory)
     }
 
     /// Handles one incoming JSON-RPC message. Returns nil for notifications
@@ -117,6 +119,8 @@ final class MCPService {
         case .attachProject: return try runAttachProject(arguments)
         case .detachProject: return try runDetachProject(arguments)
         case .listProjects: return try runListProjects()
+        case .sshRun: return try await runSSHRun(arguments)
+        case .sshInfo: return try await runSSHInfo(arguments)
         }
     }
 
@@ -198,6 +202,70 @@ final class MCPService {
         ]).encodedString
     }
 
+    // MARK: - SSH
+
+    private func runSSHRun(_ arguments: [String: JSONValue]) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        let command = try stringArgument(arguments["command"], "command")
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard vmManager.runState(for: stateID).isActive else {
+            throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
+        }
+        let user = arguments["user"]?.stringValue ?? NSUserName()
+        let password = arguments["password"]?.stringValue
+        let host = arguments["host"]?.stringValue
+        let timeout = arguments["timeout_seconds"]?.intValue ?? GuestSSH.defaultTimeoutSeconds
+        let keys = try sshKeys.ensureKeyMaterial(password: password)
+        let result = try await GuestSSH.runCommand(state: state,
+                                                     user: user,
+                                                     command: command,
+                                                     host: host,
+                                                     password: password,
+                                                     timeoutSeconds: timeout,
+                                                     keys: keys)
+        return JSONValue.object([
+            "exit_code": .number(Double(result.exitCode)),
+            "stdout": .string(result.stdout),
+            "stderr": .string(result.stderr),
+        ]).encodedString
+    }
+
+    private func runSSHInfo(_ arguments: [String: JSONValue]) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        let running = vmManager.runState(for: stateID).isActive
+        let mac = VMConfigurationBuilder.guestMACAddressString(for: state)
+        let address = try? GuestSSH.leaseIPAddress(for: state)
+        let publicKey = try sshKeys.publicKeyBody()
+
+        var entry: [String: JSONValue] = [
+            "state_id": .string(stateID.uuidString),
+            "state_name": .string(state.name),
+            "running": .bool(running),
+            "guest_mac": .string(mac),
+            "guest_ip": address.map { .string($0) } ?? .null,
+            "user_hint": .string(NSUserName()),
+            "public_key_path": .string(library.baseDirectory
+                .appendingPathComponent("SSH/\(SSHKeyStore.keyName).pub").path),
+            "public_key": .string(publicKey),
+            "bootstrap": .string(
+                "In the guest (display window or existing shell): enable Remote Login "
+                + "(System Settings → General → Sharing), then run: "
+                + "mkdir -p ~/.ssh && cat /Volumes/vmex/SSH/\(SSHKeyStore.keyName).pub "
+                + ">> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"),
+        ]
+        if address == nil {
+            entry["guest_ip_hint"] = .string(
+                "No DHCP lease found yet for this MAC. Wait for the guest to finish booting "
+                + "and retry, or read the IP inside the guest and pass host=<IP> to ssh_run.")
+        }
+        return JSONValue.object(entry).encodedString
+    }
+
     // MARK: - Argument helpers
 
     private func stringArgument(_ value: JSONValue?, _ name: String) throws -> String {
@@ -236,7 +304,8 @@ enum MCPTool {
     /// MainActor default isolation.
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
-         .uploadProject, .attachProject, .detachProject, .listProjects]
+         .uploadProject, .attachProject, .detachProject, .listProjects,
+         .sshRun, .sshInfo]
     }
 
     case listImages
@@ -247,6 +316,8 @@ enum MCPTool {
     case attachProject
     case detachProject
     case listProjects
+    case sshRun
+    case sshInfo
 
     var name: String {
         switch self {
@@ -258,6 +329,8 @@ enum MCPTool {
         case .attachProject: return "attach_project"
         case .detachProject: return "detach_project"
         case .listProjects: return "list_projects"
+        case .sshRun: return "ssh_run"
+        case .sshInfo: return "ssh_info"
         }
     }
 
@@ -279,6 +352,10 @@ enum MCPTool {
             return "Remove a project attachment from the shared directory."
         case .listProjects:
             return "List attached projects and uploaded projects."
+        case .sshRun:
+            return "Run a shell command inside a running VM state's guest over SSH and get its exit code plus stdout/stderr. Uses the app's managed SSH key (install it once in the guest; see ssh_info) or a caller-supplied password. The guest's IP is resolved automatically; pass host to override."
+        case .sshInfo:
+            return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, suggested user, the app's public key, and the one-time guest bootstrap steps."
         }
     }
 
@@ -308,6 +385,18 @@ enum MCPTool {
         case .detachProject:
             properties["name"] = .object(["type": .string("string")])
             required = [.string("name")]
+        case .sshRun:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["command"] = .object(["type": .string("string")])
+            properties["user"] = .object(["type": .string("string")])
+            properties["password"] = .object(["type": .string("string")])
+            properties["host"] = .object(["type": .string("string"),
+                                          "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
+            properties["timeout_seconds"] = .object(["type": .string("number")])
+            required = [.string("state_id"), .string("command")]
+        case .sshInfo:
+            properties["state_id"] = .object(["type": .string("string")])
+            required = [.string("state_id")]
         }
 
         var schema: [String: JSONValue] = [

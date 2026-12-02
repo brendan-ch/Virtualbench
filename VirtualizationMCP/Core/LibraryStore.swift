@@ -563,6 +563,20 @@ final class LibraryStore: ObservableObject {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Discards everything the guest wrote: deletes the per-state overlay so
+    /// the next start recreates it from the untouched base image. The saved
+    /// machine state is invalid afterwards and is removed as well.
+    func resetStateToFresh(_ stateID: UUID) throws {
+        guard library.states.contains(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+        let overlayURL = stateDirectory(stateID).appendingPathComponent("overlay.asif")
+        guard FileManager.default.fileExists(atPath: overlayURL.path) else { return }
+        try FileManager.default.removeItem(at: overlayURL)
+        discardSavedMachineState(stateID: stateID)
+    }
+
     // MARK: - Session leases
 
     /// Only one active agentic session may be tied to a state at a time.
