@@ -174,6 +174,51 @@ final class LibraryStore: ObservableObject {
         }
     }
 
+    /// Downloads the latest macOS restore image supported by this host into
+    /// the library and returns the local file URL for `createImageFromRestoreImage`.
+    func downloadLatestRestoreImage() async throws -> URL {
+        guard activeInstall == nil else {
+            throw LibraryError.io("Another macOS download or install is already running.")
+        }
+        activeInstall = InstallStatus(imageName: "Latest macOS", fractionCompleted: -1,
+                                      stage: "Fetching restore image catalog…")
+        do {
+            let restoreImage = try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<VZMacOSRestoreImage, Error>) in
+                VZMacOSRestoreImage.fetchLatestSupported { result in
+                    switch result {
+                    case .success(let image): continuation.resume(returning: image)
+                    case .failure(let error): continuation.resume(throwing: error)
+                    }
+                }
+            }
+            guard let requirements = restoreImage.mostFeaturefulSupportedConfiguration else {
+                throw LibraryError.io("The latest restore image is not supported on this host.")
+            }
+            let version = restoreImage.operatingSystemVersion
+            let versionString = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+
+            activeInstall?.imageName = "macOS \(versionString)"
+            activeInstall?.stage = "Downloading restore image (\(versionString))…"
+            let directory = baseDirectory.appendingPathComponent("Restore Images", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let destination = directory
+                .appendingPathComponent("macOS-\(versionString)-\(restoreImage.buildVersion).ipsw")
+
+            let (location, _) = try await URLSession.shared.download(from: restoreImage.url, delegate: nil)
+            if FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
+            try FileManager.default.moveItem(at: location, to: destination)
+            _ = requirements
+            activeInstall = nil
+            return destination
+        } catch {
+            activeInstall = nil
+            throw error
+        }
+    }
+
     /// Creates a VM image by importing an existing disk image file. The file is
     /// moved into the library (instant on the same volume).
     func createImage(name: String, notes: String = "", diskSourceURL: URL) throws -> VMImage {

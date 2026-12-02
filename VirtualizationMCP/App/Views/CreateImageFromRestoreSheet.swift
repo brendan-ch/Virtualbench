@@ -20,10 +20,18 @@ struct CreateImageFromRestoreSheet: View {
                 .lineLimit(1)
 
             if let install = library.activeInstall {
-                ProgressView(value: install.fractionCompleted) {
-                    Text("\(install.stage) (\(Int(install.fractionCompleted * 100))%)")
+                if install.fractionCompleted < 0 {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text(install.stage).font(.caption)
+                    }
+                } else {
+                    ProgressView(value: install.fractionCompleted) {
+                        Text("\(install.stage) (\(Int(install.fractionCompleted * 100))%)")
+                    }
+                    .progressViewStyle(.linear)
                 }
-                .progressViewStyle(.linear)
                 Text("This can take a while; do not quit the app.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

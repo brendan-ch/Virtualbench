@@ -19,6 +19,14 @@ struct ImagesSectionView: View {
                 Text("VM Images").font(.headline)
                 Spacer()
                 Button {
+                    runAsync {
+                        restoreImageURL = try await library.downloadLatestRestoreImage()
+                    }
+                } label: {
+                    Label("Download Latest macOS…", systemImage: "arrow.down.circle")
+                }
+                .disabled(library.activeInstall != nil)
+                Button {
                     restoreImporterShown = true
                 } label: {
                     Label("New from Restore Image…", systemImage: "arrow.down.circle")
@@ -35,11 +43,16 @@ struct ImagesSectionView: View {
 
             if let install = library.activeInstall {
                 HStack(spacing: 8) {
-                    ProgressView(value: install.fractionCompleted)
-                        .progressViewStyle(.linear)
-                    Text("\(install.imageName) · \(Int(install.fractionCompleted * 100))%")
+                    if install.fractionCompleted < 0 {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        ProgressView(value: install.fractionCompleted)
+                            .progressViewStyle(.linear)
+                    }
+                    Text("\(install.imageName) · \(install.stage)")
                         .font(.caption)
-                        .monospacedDigit()
+                        .lineLimit(1)
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 4)
@@ -126,6 +139,16 @@ struct ImagesSectionView: View {
             try body()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func runAsync(_ body: @escaping () async throws -> Void) {
+        Task {
+            do {
+                try await body()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }
