@@ -1,0 +1,23 @@
+{
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCPTests/DiskImageStackingTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCPTests/GuestSSHTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GuestSSHTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GuestSSHTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GuestSSHTests.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GuestSSHTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/GuestSSHTests.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCPTests/LibraryResilienceTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryResilienceTests.swiftdeps"
+  }
+}

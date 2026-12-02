@@ -215,16 +215,19 @@ enum VMConfigurationBuilder {
     /// identifier so a state keeps its DHCP lease across restarts. The 3-byte
     /// XOR-fold makes collisions unlikely for realistic library sizes but does
     /// not guarantee uniqueness across arbitrarily many states.
-    private static func makeNetworkDevice(state: VMState) -> VZVirtioNetworkDeviceConfiguration {
-        let device = VZVirtioNetworkDeviceConfiguration()
+    static func guestMACAddressString(for state: VMState) -> String {
         let data = state.machineIdentifierData
         var bytes = [UInt8](repeating: 0, count: 3)
         for (index, byte) in data.enumerated() {
             bytes[index % 3] ^= byte
         }
-        let mac = VZMACAddress(string: String(format: "d6:a7:58:%02x:%02x:%02x",
-                                             bytes[0], bytes[1], bytes[2])) ?? VZMACAddress(string: "d6:a7:58:01:01:01")!
-        device.macAddress = mac
+        return String(format: "d6:a7:58:%02x:%02x:%02x", bytes[0], bytes[1], bytes[2])
+    }
+
+    private static func makeNetworkDevice(state: VMState) -> VZVirtioNetworkDeviceConfiguration {
+        let device = VZVirtioNetworkDeviceConfiguration()
+        device.macAddress = VZMACAddress(string: guestMACAddressString(for: state))
+            ?? VZMACAddress(string: "d6:a7:58:01:01:01")!
         device.attachment = VZNATNetworkDeviceAttachment()
         return device
     }

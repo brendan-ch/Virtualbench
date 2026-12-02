@@ -192,12 +192,12 @@
   {
     "isFramework" : false,
     "moduleName" : "XCTest",
-    "modulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/XCTest-1AEVYR84QK4GP.swiftmodule"
+    "modulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/XCTest-1AEVYR84QK4GP.swiftmodule"
   },
   {
     "isFramework" : true,
     "moduleName" : "XCUIAutomation",
-    "modulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/XCUIAutomation-3CGPLURKEI9YA.swiftmodule"
+    "modulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/XCUIAutomation-3CGPLURKEI9YA.swiftmodule"
   },
   {
     "isFramework" : false,
@@ -246,511 +246,511 @@
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Accessibility.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Accessibility-CZAVL6D7UELSYD9UC9Z32ZSX9.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Accessibility-6EAB6FC3CLB0YAKR6G5I3W2H5.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Accessibility"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/AppKit.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/AppKit-6IGX8V2E3DDYUXA0GRYSEZ0H7.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/AppKit-8GHU6ZQB0YBPT2ZO4X5237RI4.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "AppKit"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/ApplicationServices.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/ApplicationServices-B022RQPGAS8XE4OCOE71OTN47.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/ApplicationServices-VQNJKM54493916WGHL2K1HH1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ApplicationServices"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CFNetwork.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CFNetwork-642OQPP46HMOM0DJW2K86BEUB.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CFNetwork-8XOBOARG70TGGFGHIBXNY55WA.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CFNetwork"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/cups.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CUPS-2I1R4VET1Z054QH1S6GVMNJ0U.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CUPS-9L5C3IEPZSR0ENDLYDHDT2INH.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CUPS"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Cocoa.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Cocoa-BA3R50XCFOLYGIIIRJ1XF3DPZ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Cocoa-DUTR4ST8LR9637LPYEPB7TIDT.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Cocoa"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/ColorSync.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/ColorSync-4Y7EGKVKI7N9TGUNK2LA9FB4X.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/ColorSync-8QTV4SO629YK4VHHXHSJO99Z5.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ColorSync"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreAudio.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreAudio-D2VWPRFYD848F02EJ4SGL0Y56.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreAudio-3FW973N7DGSMHL5BUE7113EPF.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreAudio"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreAudioTypes.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreAudioTypes-96O37NFFOL6EYAY5GCAR9YB13.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreAudioTypes-DO8AY6X4P5G1EQJDS5DRVMUK9.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreAudioTypes"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreData.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreData-7FQRTBY7RLI4YQIITIOT6TDLG.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreData-BROCJVIG4X15UNP16YYUS403Q.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreData"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreFoundation.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreFoundation-O88UJDX5XZO3YRWY9JD39R6M.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreFoundation-37TBWYIR02GQGD53EOJ23UZB7.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreFoundation"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreGraphics.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreGraphics-5X0I06I2PW9I85CUSRIPP036W.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreGraphics-D52YEMTAGSV47ZM20HC3IPZFL.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreGraphics"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreImage.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreImage-9F1JX4IV8420GT9ICPD4Y9Q2M.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreImage-16SMYBRG581RMYBNSNOVE96W6.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreImage"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreMedia.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreMedia-4C6YCX1G1E16WUDUQYKC8WUNP.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreMedia-77VK80LJH9YZIMDM6IZG141ED.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreMedia"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreServices.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreServices-F44F922O59P23A0FGRERHFZEX.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreServices-9FE6FZ65X372VXL7VGPH15YHP.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreServices"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreText.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreText-8CVM112DSI6UGMO79LYOHHBPE.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreText-4EKB1WWE005FJUX1JIYVB0ZVD.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreText"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreTransferable.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreTransferable-70WC3NQMK3SCXDNORQFJBM18D.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreTransferable-34AO0LIBVUNXMFSBDRY48JYEV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreTransferable"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreVideo.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/CoreVideo-A7TJCGGWFGFZJRFXDENF9WJIQ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/CoreVideo-A8O6X8ZVIMY3CNQ7NWF3U8QKU.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "CoreVideo"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/Darwin.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Darwin-60LZPQ4F6STSCQ5ARREQD0XAQ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Darwin-AY4JRC31IU370R5MW4PQJWOPD.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Darwin"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DataDetection.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/DataDetection-4XFKS9BAEZX48JK6OWUC0AD87.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/DataDetection-9T31BS4G9HM8I6072NKVUO51K.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "DataDetection"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DeveloperToolsSupport.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/DeveloperToolsSupport-C7EHSIOK0KTEHQ2NFL6WQXHA5.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/DeveloperToolsSupport-C7EHSIOK0KTEHQ2NFL6WQXHA5.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "DeveloperToolsSupport"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DiskArbitration.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/DiskArbitration-6XYKHTO0DP8ALQ1FLM3GVMZKD.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/DiskArbitration-9TUOAAT983B2ZOA1Y2EAGHC3L.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "DiskArbitration"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/dispatch.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Dispatch-DYSR9NJP0GQTX7DLW0HRZ4EC.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Dispatch-6C2NJM5M665B0BGG1PRUZN2OB.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Dispatch"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Foundation.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Foundation-4KBJT1EEPIIJT7JM63KNALBLI.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Foundation-78S52GDQQRRRQY6RGUTP46TKV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Foundation"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/IOKit.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/IOKit-2R97CPD7W9ETUH7ATEM4P97EM.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/IOKit-S7VNYAA4PEVFI5Y7ZKAUXS1J.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "IOKit"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/IOSurface.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/IOSurface-4YRN2PX58RXBFJKHMRS0N1BZ5.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/IOSurface-16MVTSWULZ3FLPW7O36H3M0HA.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "IOSurface"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/ImageIO.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/ImageIO-6O553ELM79GT2LOEC80OG797U.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/ImageIO-F25CMGOH6CW36ZAU3VSNNCKNZ.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ImageIO"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinBasic.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/MachO-5B384AWZRUFJ7VCQ4V5BTBUCR.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/MachO-1FNQ8GDCHMXODKRDQZ6ID8HYG.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "MachO"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Metal.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Metal-54F1ZEZMYOCNL729TBA6B1J70.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Metal-29FPAXORPN8YX3STQ0P5K9E88.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Metal"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Network.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Network-BTNN9JN5A7GTEE2Z4YSM4WEQ0.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Network-3UFJ0LOIBJ3SMJ4N2K0C3SNS6.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Network"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/OSLog.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/OSLog-EYS9EUHXOEFNSZPWD225G7OQJ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/OSLog-4M94WHJXAT6PBAVMHORQ9VCJ9.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "OSLog"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/ObjectiveC.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/ObjectiveC-DZAW60XC98O9OC63O4BOOF0G0.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/ObjectiveC-CRAO78O8YFW1P0RTMX5XCW9TB.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ObjectiveC"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/OpenGL.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/OpenGL-E9HIDC9Z6BJBWI7436T8HTHCE.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/OpenGL-DV35R4O52SELEJLI9SS7KMTK1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "OpenGL"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/QuartzCore.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/QuartzCore-2KF8VTAIVDFTW2E2Q53OHFZ1F.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/QuartzCore-EYJ7LE4AB1CLEQ984WM4UPZ1T.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "QuartzCore"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Security.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Security-42JPB39109UTZX4FVIA3WOCQZ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Security-5KXSCYLHAISLMFL8L5LWM6WOO.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Security"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/Spatial\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Spatial-5PV5ISTNPM3Y5B87GOK3EMRPI.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Spatial-5L05JDZ95Q681L0KC1VIWFZV1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Spatial"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/SwiftShims-EBD6WHDRFYTKVXLGYQJAAUQU7.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/SwiftShims-EBD6WHDRFYTKVXLGYQJAAUQU7.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "SwiftShims"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/SwiftUI.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/SwiftUI-B7ZWS44SKERQTUVA9PQA27DHM.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/SwiftUI-5BM6EKO7BS80LFLP36N2K8T5Y.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "SwiftUI"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/SwiftUICore.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/SwiftUICore-CEXY23AS8H7PC96AW979D653S.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/SwiftUICore-8SLI98YKBK40ZDKPH8PL62LWY.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "SwiftUICore"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Symbols.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Symbols-DPTXQHBRHBW97P1OV0AF4C69Q.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Symbols-9WQL7IMHIUTCV0SYIU3GLRUUN.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Symbols"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/UniformTypeIdentifiers.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/UniformTypeIdentifiers-BF00XN1L40NOGDCMMGGQW2OA1.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/UniformTypeIdentifiers-154138IRBGI9EFFKFUAQ4LZ1D.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "UniformTypeIdentifiers"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Virtualization.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/Virtualization-A5V5GFBTO08NQQRD8Y1MW4V3D.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/Virtualization-A9IV212VGQ5LUOOXOYSG765ZV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "Virtualization"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/Library\/Frameworks\/XCTest.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/XCTest-7A239K7EUM3K5ZVZX4ZOUA3B6.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/XCTest-37QL9SEGV5YYADCICAHD3ZEAX.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "XCTest"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/Library\/Frameworks\/XCUIAutomation.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/XCUIAutomation-7ILH0AKJOM6NU3RSWXXPIT7PQ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/XCUIAutomation-9EWNPDX0D87L5NFSJYYTM9VLT.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "XCUIAutomation"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/xpc.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/XPC-3FSTGGAOKA8IQS11XH63UC7DX.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/XPC-DCQVQ7HHWIGOF5FBGPDZ7J9B6.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "XPC"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_AvailabilityInternal-1YYBXMMOK6SRSHP40EYFYRO97.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_AvailabilityInternal-1YYBXMMOK6SRSHP40EYFYRO97.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_AvailabilityInternal"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_float-1LXHGCHY1ECYS0K1EAPXUZVJV.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_float-1LXHGCHY1ECYS0K1EAPXUZVJV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_float"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_intrinsics-CDZPC52NW9M0XQB0HEZPACNMC.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_intrinsics-B53O1IC32ANTK8S8STG27V84K.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_intrinsics"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_inttypes-ALIGJJNLURNUMKPE8SLGD15UY.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_inttypes-EHB2GV63N6J879MHHFRTGXD2D.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_inttypes"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_limits-9C076BJAO5FU2ZEXJZX6AJTQK.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_limits-43W0WYKNY659CJ1TVPRFWF8B7.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_limits"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdarg-3NR4VJQV0JNZLMNTVNGE93PH4.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdarg-3NR4VJQV0JNZLMNTVNGE93PH4.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdarg"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdatomic-7QJAJV23QAQSCCFYGHRBSC5RF.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdatomic-4GB6B7W1YYINM9VGU4PLDUIKH.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdatomic"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdbool-EGYP073CJ59WLF08AQQNGX5HT.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdbool-EGYP073CJ59WLF08AQQNGX5HT.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdbool"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stddef-6U7CM2FP1KOQFZ3ESFMG8KXF1.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stddef-6U7CM2FP1KOQFZ3ESFMG8KXF1.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stddef"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdint-E6470XG93GASJLZR2IGOT3W1K.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_stdint-3ZHV8ED9LLHNR2FE0GGMR8438.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_stdint"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_Builtin_tgmath-6B5NU9K3Q3OQKQDON41DDA8TI.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_Builtin_tgmath-39VY13U1I0M5A26Z9NCWK6Q9U.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_Builtin_tgmath"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_DarwinFoundation1-BAL8TBBOFX8XOKDKGEUS2QGJW.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_DarwinFoundation1-7A300K1JNH2BHG35LVH6PFAB7.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation1"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_DarwinFoundation2-11CLK75LPW874VV4EWWJN8TJX.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_DarwinFoundation2-1MA7IUOAQ6469GARQQHGP9BNE.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation2"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation3.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_DarwinFoundation3-NA6IKV0VMO6ZCPPMBTTTFCKV.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_DarwinFoundation3-3G1G3QOESSOA4N3YE4EEPD163.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_DarwinFoundation3"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/_SwiftConcurrencyShims-CHEU2CZNDW7V4JDXRL87JCIAT.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/_SwiftConcurrencyShims-CHEU2CZNDW7V4JDXRL87JCIAT.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "_SwiftConcurrencyShims"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/dnssd.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/dnssd-8NJAIJTW0EDQG39U5MZY0BVQQ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/dnssd-AW6PRKL7GZXU5DSAB4S4JJK5F.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "dnssd"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/launch.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/launch-3VMGCO234SYEQUQRPNDT8MOFP.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/launch-EI2KL2023J95SZEH8WKY7OMN9.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "launch"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libDER\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/libDER-DT6BEENN6K2V9M4JWYBG0HD5Z.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/libDER-DRGDZ5506PTU7XEVYO477B0OM.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "libDER"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libkern.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/libkern-57W67IMVE9FR1Z7CUFUM3HNV0.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/libkern-6NOPFBQOFZKNUFNQURECF61TV.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "libkern"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/os-EJ5FX272YXQUCCPUYD190KQI1.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/os-E83JMQ7GUH9LU3K2VFOKOOO01.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "os"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/os_object-E01BVSOJ8NU18TQELTXP7LBC8.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/os_object-12SS7O6U4A6NNB5Q2IZO8M58V.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "os_object"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/os_workgroup-EJ48NIPKT86S71WHG95YINGQQ.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/os_workgroup-1J6FELKP68NGZZT6BDOQ22PU0.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "os_workgroup"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/ptrauth-3PRNZ7NDSZB3XH5UYK7HBBOE0.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/ptrauth-3PRNZ7NDSZB3XH5UYK7HBBOE0.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ptrauth"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/ptrcheck-59JRU89O12DEMSOJSX9RRW48D.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/ptrcheck-59JRU89O12DEMSOJSX9RRW48D.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "ptrcheck"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/simd\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/simd-8Z1R2UU7261LOF4L2VZVXTCUE.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/simd-63CNBD5BWYA4N6AA2S93J347Y.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "simd"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/c_standard_library.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/string_h-C9WB7R1G12NWN3G0GN1HU7SHW.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/string_h-BKYWB3J1NH95WLUFDI9BKKLOB.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "string_h"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/sys_types-BDPJQRJOM0NC5OA95LMAXWFJC.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/sys_types-EWZXEOKLJ7D2TU8AY7BZVKK8I.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "sys_types"
   },
   {
     "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/vmnet.framework\/Modules\/module.modulemap",
-    "clangModulePath" : "\/Users\/bchendev\/Developer\/VirtualizationMCP\/build\/SwiftExplicitPrecompiledModules\/vmnet-6KIAO9K1IS9AXDA7D877TSS0E.pcm",
+    "clangModulePath" : "\/Users\/bchendev\/.local\/share\/opencode\/worktree\/6bcbd8\/agent-interaction-with-vm\/build\/SwiftExplicitPrecompiledModules\/vmnet-5RAP6O9VV0Z51QA441G007T94.pcm",
     "isBridgingHeaderDependency" : false,
     "isFramework" : false,
     "moduleName" : "vmnet"

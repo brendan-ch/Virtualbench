@@ -1,0 +1,23 @@
+{
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/Core/VMManager.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/MCP/JSONRPC.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/JSONRPC.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/MCP/MCPServer.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MCPServer.swiftdeps"
+  }
+}

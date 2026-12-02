@@ -384,6 +384,30 @@ SWIFT_CLASS("_TtC22VirtualizationMCPTests22DiskImageStackingTests")
 - (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
 @end
 
+SWIFT_CLASS("_TtC22VirtualizationMCPTests23GuestSSHInvocationTests")
+@interface GuestSSHInvocationTests : XCTestCase
+- (BOOL)testArgumentsUseKeyAndKnownHostsAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testPasswordModeOmitsBatchModeAndSetsAskpassEnvironmentAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (void)testExecuteCapturesOutputAndExitCodeWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler;
+- (void)testExecuteReportsNonZeroExitCodesWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler;
+- (void)testExecuteTimesOutAndKillsTheProcessWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
+SWIFT_CLASS("_TtC22VirtualizationMCPTests18GuestSSHLeaseTests")
+@interface GuestSSHLeaseTests : XCTestCase
+- (void)testFindsLeaseByMAC;
+- (void)testNormalizesSingleDigitHexAndPicksFreshestLease;
+- (void)testUnknownMACReturnsNil;
+- (void)testIgnoresNonEthernetHardwareAddresses;
+- (BOOL)testMACAddressIsDeterministicPerStateAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
 @class NSURL;
 /// Shared fixture: a fresh temporary base directory per test.
 SWIFT_CLASS("_TtC22VirtualizationMCPTests20LibraryStoreTestCase")
@@ -422,10 +446,43 @@ SWIFT_CLASS("_TtC22VirtualizationMCPTests22LibraryResilienceTests")
 - (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
 @end
 
+SWIFT_CLASS("_TtC22VirtualizationMCPTests19MCPToolSurfaceTests")
+@interface MCPToolSurfaceTests : XCTestCase
+- (void)testSSHToolsAreAdvertised;
+- (void)testSSHRunRequiresStateIDAndCommand;
+- (void)testSSHInfoRequiresStateID;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
 SWIFT_CLASS("_TtC22VirtualizationMCPTests16PersistenceTests")
 @interface PersistenceTests : LibraryStoreTestCase
 - (BOOL)testCatalogRoundTripAcrossStoreInstancesAndReturnError:(NSError * _Nullable * _Nullable)error;
 - (BOOL)testFreshStoreStartsEmptyAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
+SWIFT_CLASS("_TtC22VirtualizationMCPTests17ResetToFreshTests")
+@interface ResetToFreshTests : LibraryStoreTestCase
+- (BOOL)testResetDeletesOverlayAndDiscardsSavedStateAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testResetRefusesWhileRunningAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testResetUnknownStateThrowsAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testResetWithoutOverlayIsANoOpAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
+SWIFT_CLASS("_TtC22VirtualizationMCPTests16SSHKeyStoreTests")
+@interface SSHKeyStoreTests : XCTestCase
+- (void)setUpWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler;
+- (void)tearDownWithCompletionHandler:(void (^ _Nonnull)(NSError * _Nullable))completionHandler;
+- (BOOL)testEnsureCreatesKeyPairAndMirrorsPublicKeyAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testEnsureIsIdempotentAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testPasswordMaterializesAskpassScriptAndReturnError:(NSError * _Nullable * _Nullable)error;
 - (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
 - (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
 - (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;

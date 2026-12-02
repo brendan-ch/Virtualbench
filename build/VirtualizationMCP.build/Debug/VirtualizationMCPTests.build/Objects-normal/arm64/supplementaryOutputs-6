@@ -1,0 +1,23 @@
+{
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCPTests/LibraryStoreTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCPTests/SSHAndResetTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHAndResetTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHAndResetTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHAndResetTests.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHAndResetTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHAndResetTests.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCPTests/SSHKeyStoreTests.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHKeyStoreTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHKeyStoreTests.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHKeyStoreTests.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHKeyStoreTests.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/SSHKeyStoreTests.swiftdeps"
+  }
+}

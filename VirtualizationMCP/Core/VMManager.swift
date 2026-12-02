@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import Virtualization
 
 /// Owns the running VM controllers. Enforces the Apple Silicon limit of two
 /// concurrently running macOS VMs and ties session leases to state start.
@@ -28,6 +29,12 @@ final class VMManager: ObservableObject {
 
     func runState(for stateID: UUID) -> VMRunState {
         controllers[stateID]?.runState ?? .idle
+    }
+
+    /// The live machine of a running state, or nil. Exposed for display
+    /// windows only; it never starts or keeps a VM alive.
+    func machine(for stateID: UUID) -> VZVirtualMachine? {
+        controllers[stateID]?.displayMachine()
     }
 
     var runningCount: Int {

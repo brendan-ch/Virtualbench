@@ -1,0 +1,16 @@
+{
+  "source": "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/Views/VMDisplayWindowView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "VM is not running",
+        "location": {
+          "startingColumn": 27,
+          "startingLine": 30
+        }
+      }
+    ]
+  },
+  "version": 1
+}

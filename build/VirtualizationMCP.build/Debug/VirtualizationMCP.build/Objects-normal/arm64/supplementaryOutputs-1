@@ -1,0 +1,23 @@
+{
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/Views/CreateImageFromRestoreSheet.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateImageFromRestoreSheet.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateImageFromRestoreSheet.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/Views/CreateStateSheet.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateStateSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateStateSheet.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateStateSheet.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateStateSheet.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/CreateStateSheet.swiftdeps"
+  },
+  "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/Views/EditStateSheet.swift" : {
+    "const-values" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/EditStateSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/EditStateSheet.d",
+    "diagnostics" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/EditStateSheet.dia",
+    "object" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/EditStateSheet.o",
+    "swift-dependencies" : "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/VirtualizationMCP.build/Debug/VirtualizationMCP.build/Objects-normal/arm64/EditStateSheet.swiftdeps"
+  }
+}

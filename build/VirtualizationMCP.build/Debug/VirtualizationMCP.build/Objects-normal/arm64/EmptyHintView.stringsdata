@@ -1,0 +1,16 @@
+{
+  "source": "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/Views/EmptyHintView.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Nothing here",
+        "location": {
+          "startingColumn": 19,
+          "startingLine": 13
+        }
+      }
+    ]
+  },
+  "version": 1
+}

@@ -1,5 +1,5 @@
 {
-  "source": "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/MyApp.swift",
+  "source": "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/MyApp.swift",
   "tables": {
     "Localizable": [
       {
@@ -7,7 +7,7 @@
         "key": "Virtualization Environments",
         "location": {
           "startingColumn": 22,
-          "startingLine": 12
+          "startingLine": 25
         }
       },
       {
@@ -15,7 +15,7 @@
         "key": "Virtualization Manager",
         "location": {
           "startingColumn": 16,
-          "startingLine": 18
+          "startingLine": 33
         }
       }
     ]

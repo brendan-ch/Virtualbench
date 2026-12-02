@@ -5,17 +5,7 @@
 	<key>files</key>
 	<dict/>
 	<key>files2</key>
-	<dict>
-		<key>PlugIns/VirtualizationMCPTests.xctest</key>
-		<dict>
-			<key>cdhash</key>
-			<data>
-			T3nmWCql5hj0GOQqVk7uL7R7qOc=
-			</data>
-			<key>requirement</key>
-			<string>identifier "devplaceholder.SDDMO7F3.VirtualizationMCPTests" and anchor apple generic and certificate leaf[subject.CN] = "Apple Development: Brendan Chen (K2SCRBXJ4Y)" and certificate 1[field.1.2.840.113635.100.6.2.1] /* exists */</string>
-		</dict>
-	</dict>
+	<dict/>
 	<key>rules</key>
 	<dict>
 		<key>^Resources/</key>

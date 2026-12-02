@@ -346,6 +346,8 @@ extern "C" {
 #if __has_warning("-Watimport-in-framework-header")
 #pragma clang diagnostic ignored "-Watimport-in-framework-header"
 #endif
+@import ObjectiveC;
+@import Virtualization;
 #endif
 
 #endif // defined(__OBJC__)
@@ -368,6 +370,23 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+
+/// Wraps one <code>VZVirtualMachine</code> for a single VM state: start (boot or restore),
+/// stop, and save. Delegate callbacks arrive on the VM’s queue and are hopped
+/// back to the main actor, where all of this class’s API lives.
+SWIFT_CLASS("_TtC17VirtualizationMCP12VMController")
+@interface VMController : NSObject
+- (nonnull instancetype)init SWIFT_UNAVAILABLE;
++ (nonnull instancetype)new SWIFT_UNAVAILABLE_MSG("-init is unavailable");
+@end
+
+@class VZVirtualMachine;
+@class VZNetworkDevice;
+@interface VMController (SWIFT_EXTENSION(VirtualizationMCP)) <VZVirtualMachineDelegate>
+- (void)virtualMachine:(VZVirtualMachine * _Nonnull)virtualMachine didStopWithError:(NSError * _Nonnull)error;
+- (void)guestDidStopVirtualMachine:(VZVirtualMachine * _Nonnull)virtualMachine;
+- (void)virtualMachine:(VZVirtualMachine * _Nonnull)virtualMachine networkDevice:(VZNetworkDevice * _Nonnull)networkDevice attachmentWasDisconnectedWithError:(NSError * _Nonnull)error;
+@end
 
 #endif // defined(__OBJC__)
 #if __has_attribute(external_source_symbol)

@@ -1,13 +1,45 @@
 {
-  "source": "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/MenuBarContentView.swift",
+  "source": "/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/VirtualizationMCP/App/Views/MenuBarContentView.swift",
   "tables": {
     "Localizable": [
+      {
+        "comment": "",
+        "key": "Error",
+        "location": {
+          "startingColumn": 16,
+          "startingLine": 57
+        }
+      },
       {
         "comment": "",
         "key": "No VM states yet.",
         "location": {
           "startingColumn": 22,
-          "startingLine": 10
+          "startingLine": 13
+        }
+      },
+      {
+        "comment": "",
+        "key": "http://%@/mcp",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 31
+        }
+      },
+      {
+        "comment": "",
+        "key": "macOS install running — quitting is blocked.",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 41
+        }
+      },
+      {
+        "comment": "",
+        "key": "MCP Server",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 21
         }
       },
       {
@@ -15,7 +47,7 @@
         "key": "Open Manager…",
         "location": {
           "startingColumn": 20,
-          "startingLine": 26
+          "startingLine": 35
         }
       },
       {
@@ -23,15 +55,63 @@
         "key": "Quit",
         "location": {
           "startingColumn": 20,
-          "startingLine": 31
+          "startingLine": 45
         }
       },
       {
         "comment": "",
-        "key": "· %@",
+        "key": "OK",
         "location": {
-          "startingColumn": 30,
-          "startingLine": 19
+          "startingColumn": 20,
+          "startingLine": 59
+        }
+      },
+      {
+        "comment": "",
+        "key": "Display",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 80
+        }
+      },
+      {
+        "comment": "",
+        "key": "Save",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 84
+        }
+      },
+      {
+        "comment": "",
+        "key": "Stop",
+        "location": {
+          "startingColumn": 26,
+          "startingLine": 89
+        }
+      },
+      {
+        "comment": "",
+        "key": "Start",
+        "location": {
+          "startingColumn": 28,
+          "startingLine": 103
+        }
+      },
+      {
+        "comment": "",
+        "key": "Stop",
+        "location": {
+          "startingColumn": 32,
+          "startingLine": 90
+        }
+      },
+      {
+        "comment": "",
+        "key": "Force Stop",
+        "location": {
+          "startingColumn": 32,
+          "startingLine": 95
         }
       }
     ]
