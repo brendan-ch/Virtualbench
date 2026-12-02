@@ -7,6 +7,7 @@ import Network
 final class MCPServerSettings: ObservableObject {
     static let portKey = "mcp.port"
     static let exposeOnLANKey = "mcp.exposeOnLAN"
+    static let defaultPort = 7717
 
     private let defaults: UserDefaults
 
@@ -22,7 +23,12 @@ final class MCPServerSettings: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let storedPort = defaults.integer(forKey: Self.portKey)
-        port = storedPort > 0 ? storedPort : 7717
+        port = storedPort > 0 ? storedPort : Self.defaultPort
+        if let argumentPort = defaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.portKey] as? Int,
+           argumentPort > 0 {
+            ErrorLog.shared.log("MCP Server",
+                                "Port \(argumentPort) set by launch argument -\(Self.portKey)")
+        }
         exposeOnLAN = defaults.bool(forKey: Self.exposeOnLANKey)
     }
 }
