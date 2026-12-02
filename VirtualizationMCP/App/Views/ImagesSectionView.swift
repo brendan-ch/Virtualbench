@@ -6,6 +6,7 @@ struct ImagesSectionView: View {
     @State private var importerShown = false
     @State private var restoreImporterShown = false
     @State private var restoreImageURL: URL?
+    @State private var downloadTask: Task<Void, Never>?
     @State private var renameTarget: VMImage?
     @State private var renameText = ""
     @State private var deleteTarget: VMImage?
@@ -19,7 +20,7 @@ struct ImagesSectionView: View {
                 Text("VM Images").font(.headline)
                 Spacer()
                 Button {
-                    runAsync {
+                    downloadTask = runAsync {
                         restoreImageURL = try await library.downloadLatestRestoreImage()
                     }
                 } label: {
@@ -53,6 +54,16 @@ struct ImagesSectionView: View {
                     Text("\(install.imageName) · \(install.stage)")
                         .font(.caption)
                         .lineLimit(1)
+                    if install.isDownload {
+                        Button {
+                            downloadTask?.cancel()
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .controlSize(.small)
+                        .buttonStyle(.borderless)
+                        .help("Cancel download")
+                    }
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 4)
@@ -142,11 +153,15 @@ struct ImagesSectionView: View {
         }
     }
 
-    private func runAsync(_ body: @escaping () async throws -> Void) {
+    @discardableResult
+    private func runAsync(_ body: @escaping () async throws -> Void) -> Task<Void, Never> {
         Task {
             do {
                 try await body()
             } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                    return
+                }
                 errorMessage = error.localizedDescription
             }
         }
