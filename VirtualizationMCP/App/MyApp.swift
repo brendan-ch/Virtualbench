@@ -15,10 +15,10 @@ struct VirtualizationMCPApp: App {
         _library = StateObject(wrappedValue: store)
         _vmManager = StateObject(wrappedValue: manager)
         _serverSettings = StateObject(wrappedValue: settings)
-        _mcpServer = StateObject(wrappedValue: MCPServer(library: store,
-                                                         vmManager: manager,
-                                                         exchange: exchange,
-                                                         settings: settings))
+        let server = MCPServer(library: store, vmManager: manager,
+                               exchange: exchange, settings: settings)
+        _mcpServer = StateObject(wrappedValue: server)
+        try? server.start()
     }
 
     var body: some Scene {
@@ -27,11 +27,6 @@ struct VirtualizationMCPApp: App {
                 .environmentObject(library)
                 .environmentObject(vmManager)
                 .environmentObject(mcpServer)
-                .task {
-                    if !mcpServer.isRunning {
-                        try? mcpServer.start()
-                    }
-                }
         }
         .menuBarExtraStyle(.window)
 

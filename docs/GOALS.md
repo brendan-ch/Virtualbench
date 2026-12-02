@@ -26,28 +26,32 @@ Apple's Virtualization framework (Apple silicon only).
 
 ## Goals (goal-driven development)
 
-### Goal 1 — CRUD for VM images and VM states
+### Goal 1 — CRUD for VM images and VM states ✅ (verified)
 DONE WHEN:
-- `xcode_BuildProject` (Debug, My Mac) succeeds.
-- Unit tests pass covering: create/read/update/rename/delete for images and
-  states, referential integrity (image in use cannot be deleted), artifact
-  directories created/removed with records, catalog persistence round-trip.
-- CRUD is usable from the manager window in the app.
+- [x] `xcodebuild build` (Debug, My Mac) succeeds.
+- [x] Unit tests pass (27 tests): create/read/update/rename/delete for images
+  and states, referential integrity (image in use cannot be deleted; image
+  under install cannot be deleted), artifact directories created/removed with
+  records, catalog persistence round-trip, corrupt-catalog quarantine, stale
+  session-lease clearing, DiskImageKit overlay stacking on RAW and ASIF bases.
+- [x] CRUD is usable from the manager window; image creation from a macOS
+  restore image (download latest or local .ipsw) with install progress; VM
+  start/stop/save/restore in the menu bar with max-2 enforcement.
 
-### Goal 2 — Local MCP server + project upload
+### Goal 2 — Local MCP server + project upload ✅ (verified end to end)
 DONE WHEN:
-- The app hosts an MCP server over Streamable HTTP (network-capable protocol,
+- [x] The app hosts an MCP server over Streamable HTTP (network-capable protocol,
   configurable port). The server always starts on the loopback interface;
   the user can switch the bind interface to the local network from settings.
   No bearer-token auth is used.
-- `initialize`, `tools/list`, `tools/call` verified over HTTP end to end.
-- `upload_project` accepts a base64 tar archive and materializes it under the
-  Exchange directory (the agent harness may run on a different machine).
-- `attach_project` / `detach_project` attach a local worktree or an uploaded
-  project to a VM state via symlinks without copying files.
-
-> Note: without auth, binding beyond loopback exposes VM control to anyone on
-> the LAN; the loopback default keeps this opt-in.
+- [x] `initialize`, `tools/list`, `tools/call` verified over HTTP end to end
+  (initialize → 200 + `Mcp-Session-Id`, notifications → 202, unknown method →
+  -32601; endpoint `http://127.0.0.1:7717/mcp`).
+- [x] `upload_project` accepts a base64 tar.gz archive and materializes it
+  under `Exchange/Uploads` (verified with a real archive over the wire).
+- [x] `attach_project` / `detach_project` attach a local worktree or an
+  uploaded project to the Exchange root via symlinks without copying files
+  (verified over the wire; guest sees `/Volumes/vmex/Projects/<name>`).
 
 ## On-disk layout
 
