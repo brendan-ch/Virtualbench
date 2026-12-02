@@ -6,6 +6,7 @@ enum VMConfigurationError: LocalizedError {
     case missingHardwareModel(UUID)
     case machineIdentifierCorrupt(UUID)
     case baseDiskMissing(String)
+    case blankBaseDisk(String)
     case incompatibleOverlay(UUID, underlying: String)
     case clampingFailed(String)
 
@@ -17,6 +18,9 @@ enum VMConfigurationError: LocalizedError {
             return "The machine identifier of VM state \(id) is corrupt."
         case .baseDiskMissing(let path):
             return "The base disk image is missing at \(path)."
+        case .blankBaseDisk(let path):
+            return "The base disk at \(path) is blank; macOS was never installed on it. "
+                   + "Delete the image and create it again, letting the install finish."
         case .incompatibleOverlay(let id, let underlying):
             return "The overlay of state \(id) is incompatible with the base image (\(underlying)). Reset the state to fix."
         case .clampingFailed(let message):
@@ -177,6 +181,15 @@ enum VMConfigurationBuilder {
         let attachment: VZDiskImageStorageDeviceAttachment = try await Task.detached(priority: .userInitiated) {
             guard FileManager.default.fileExists(atPath: baseDiskURL.path) else {
                 throw VMConfigurationError.baseDiskMissing(baseDiskURL.path)
+            }
+            // A truncate-created, never-installed base disk has no allocated
+            // blocks. VZ boots such a disk without error, producing a VM that
+            // runs forever with a black screen; fail fast instead.
+            let allocatedBytes = (try? baseDiskURL
+                .resourceValues(forKeys: [.fileAllocatedSizeKey])
+                .fileAllocatedSize) ?? 0
+            guard allocatedBytes > 1_048_576 else {
+                throw VMConfigurationError.blankBaseDisk(baseDiskURL.path)
             }
             let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
             let stacked: StackedImage
