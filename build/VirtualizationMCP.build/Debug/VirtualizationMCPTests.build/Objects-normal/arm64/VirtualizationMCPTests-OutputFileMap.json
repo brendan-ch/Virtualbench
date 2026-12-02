@@ -16,6 +16,16 @@
     "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp.swiftdeps",
     "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/MyApp~partial.swiftmodule"
   },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/CreateImageFromRestoreSheet.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateImageFromRestoreSheet~partial.swiftmodule"
+  },
   "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/Views/CreateStateSheet.swift" : {
     "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.swiftconstvalues",
     "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/CreateStateSheet.d",

@@ -18,6 +18,22 @@ final class LibraryStore: ObservableObject {
         didSet { persist() }
     }
 
+    /// Status of a running macOS restore-image install, for the UI.
+    struct InstallStatus: Equatable {
+        var imageName: String
+        var fractionCompleted: Double
+        var stage: String
+    }
+
+    @Published private(set) var activeInstall: InstallStatus?
+
+    #if DEBUG
+    /// Preview-only hook so #Preview blocks can stage install states.
+    func setActiveInstallForPreview(_ status: InstallStatus?) {
+        activeInstall = status
+    }
+    #endif
+
     /// Reports whether a state currently has a running VM. Wired to the VM
     /// manager; defaults to "never running" so the store is testable in isolation.
     var isStateRunning: (UUID) -> Bool = { _ in false }
@@ -67,6 +83,96 @@ final class LibraryStore: ObservableObject {
     }
 
     // MARK: - Images
+
+    /// Creates a VM image by installing macOS from a local restore image
+    /// (`.ipsw`) onto a freshly created blank base disk. The image is
+    /// registered in the catalog before installation starts; on failure the
+    /// artifacts are removed and the image is dropped from the catalog.
+    func createImageFromRestoreImage(name: String,
+                                     notes: String = "",
+                                     restoreImageURL: URL,
+                                     diskSizeBytes: Int64) async throws -> VMImage {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanName.isEmpty else { throw LibraryError.invalidName }
+        guard activeInstall == nil else {
+            throw LibraryError.io("Another macOS install is already running.")
+        }
+
+        activeInstall = InstallStatus(imageName: cleanName, fractionCompleted: 0,
+                                      stage: "Loading restore image…")
+        do {
+            let restoreImage = try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<VZMacOSRestoreImage, Error>) in
+                VZMacOSRestoreImage.load(from: restoreImageURL) { result in
+                    switch result {
+                    case .success(let image): continuation.resume(returning: image)
+                    case .failure(let error): continuation.resume(throwing: error)
+                    }
+                }
+            }
+            guard let requirements = restoreImage.mostFeaturefulSupportedConfiguration else {
+                throw LibraryError.io("The restore image is not supported on this host.")
+            }
+            let hardwareModel = requirements.hardwareModel
+            let version = restoreImage.operatingSystemVersion
+            let versionString = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+
+            let image = VMImage(name: cleanName,
+                                notes: notes,
+                                diskFileName: "disk.img",
+                                hardwareModelData: hardwareModel.dataRepresentation,
+                                macOSVersion: versionString)
+
+            let directory = imageDirectory(image.id)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            activeInstall?.stage = "Creating blank base disk…"
+            let diskURL = directory.appendingPathComponent(image.diskFileName)
+            try Self.createRawDiskImage(at: diskURL, sizeBytes: diskSizeBytes)
+            try hardwareModel.dataRepresentation.write(
+                to: directory.appendingPathComponent("HardwareModel.data"))
+
+            let auxiliaryStorage = try VZMacAuxiliaryStorage(
+                creatingStorageAt: directory.appendingPathComponent("AuxiliaryStorage.img"),
+                hardwareModel: hardwareModel,
+                options: [])
+            let machineIdentifier = VZMacMachineIdentifier()
+
+            library.images.append(image)
+
+            activeInstall?.stage = "Installing macOS…"
+            let configuration = try VMConfigurationBuilder.buildInstallConfiguration(
+                hardwareModel: hardwareModel,
+                machineIdentifier: machineIdentifier,
+                auxiliaryStorage: auxiliaryStorage,
+                bootDiskURL: diskURL,
+                cpuCount: requirements.minimumSupportedCPUCount,
+                memorySizeBytes: requirements.minimumSupportedMemorySize)
+            let machine = VZVirtualMachine(configuration: configuration)
+            let installer = VZMacOSInstaller(virtualMachine: machine,
+                                             restoringFromImageAt: restoreImageURL)
+            async let installResult: Void = installer.install()
+            while !installer.progress.isFinished && !installer.progress.isCancelled {
+                activeInstall?.fractionCompleted = installer.progress.fractionCompleted
+                try await Task.sleep(for: .milliseconds(300))
+            }
+            try await installResult
+
+            activeInstall = nil
+            writeImageMetadata(image)
+            return image
+        } catch {
+            if let imageIndex = library.images.firstIndex(where: {
+                $0.name == cleanName && $0.createdAt.timeIntervalSinceNow > -300
+            }) {
+                let failedImage = library.images[imageIndex]
+                library.images.remove(at: imageIndex)
+                try? FileManager.default.removeItem(at: imageDirectory(failedImage.id))
+            }
+            activeInstall = nil
+            throw error
+        }
+    }
 
     /// Creates a VM image by importing an existing disk image file. The file is
     /// moved into the library (instant on the same volume).

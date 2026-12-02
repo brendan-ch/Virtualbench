@@ -99,16 +99,65 @@ enum VMConfigurationBuilder {
         return configuration
     }
 
+    /// Configuration for the one-shot installer VM that turns a blank base
+    /// disk into a bootable macOS image (see VZMacOSInstaller).
+    static func buildInstallConfiguration(hardwareModel: VZMacHardwareModel,
+                                          machineIdentifier: VZMacMachineIdentifier,
+                                          auxiliaryStorage: VZMacAuxiliaryStorage,
+                                          bootDiskURL: URL,
+                                          cpuCount: Int,
+                                          memorySizeBytes: UInt64) throws -> VZVirtualMachineConfiguration {
+        let macPlatform = VZMacPlatformConfiguration()
+        macPlatform.hardwareModel = hardwareModel
+        macPlatform.machineIdentifier = machineIdentifier
+        macPlatform.auxiliaryStorage = auxiliaryStorage
+
+        let configuration = VZVirtualMachineConfiguration()
+        configuration.platform = macPlatform
+        configuration.bootLoader = VZMacOSBootLoader()
+        configuration.cpuCount = cpuCount
+        configuration.memorySize = memorySizeBytes
+
+        let attachment = try VZDiskImageStorageDeviceAttachment(url: bootDiskURL, readOnly: false)
+        configuration.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: attachment)]
+
+        let graphics = VZMacGraphicsDeviceConfiguration()
+        graphics.displays = [
+            VZMacGraphicsDisplayConfiguration(widthInPixels: 1920,
+                                              heightInPixels: 1200,
+                                              pixelsPerInch: 110)
+        ]
+        configuration.graphicsDevices = [graphics]
+
+        let network = VZVirtioNetworkDeviceConfiguration()
+        network.attachment = VZNATNetworkDeviceAttachment()
+        configuration.networkDevices = [network]
+
+        configuration.keyboards = [VZMacKeyboardConfiguration()]
+        configuration.pointingDevices = [VZMacTrackpadConfiguration()]
+
+        try configuration.validate()
+        return configuration
+    }
+
     // MARK: - Pieces
 
     /// Each state owns a copy of the image's auxiliary storage (NVRAM/boot
-    /// configuration); created on demand, never regenerated afterwards.
+    /// configuration), per Apple's sample; created on demand, never
+    /// regenerated afterwards. Images without a template (imported disks) get
+    /// freshly initialized auxiliary storage.
     private static func makeAuxiliaryStorage(image: VMImage,
                                              state: VMState,
                                              hardwareModel: VZMacHardwareModel,
                                              store: LibraryStore) throws -> VZMacAuxiliaryStorage {
         let url = store.stateDirectory(state.id).appendingPathComponent("AuxiliaryStorage.img")
         if FileManager.default.fileExists(atPath: url.path) {
+            return VZMacAuxiliaryStorage(contentsOf: url)
+        }
+        let templateURL = store.imageDirectory(image.id)
+            .appendingPathComponent("AuxiliaryStorage.img")
+        if FileManager.default.fileExists(atPath: templateURL.path) {
+            try FileManager.default.copyItem(at: templateURL, to: url)
             return VZMacAuxiliaryStorage(contentsOf: url)
         }
         let storage = try VZMacAuxiliaryStorage(creatingStorageAt: url,

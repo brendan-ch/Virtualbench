@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct ImagesSectionView: View {
     @EnvironmentObject private var library: LibraryStore
     @State private var importerShown = false
+    @State private var restoreImporterShown = false
+    @State private var restoreImageURL: URL?
     @State private var renameTarget: VMImage?
     @State private var renameText = ""
     @State private var deleteTarget: VMImage?
@@ -17,6 +19,12 @@ struct ImagesSectionView: View {
                 Text("VM Images").font(.headline)
                 Spacer()
                 Button {
+                    restoreImporterShown = true
+                } label: {
+                    Label("New from Restore Image…", systemImage: "arrow.down.circle")
+                }
+                .disabled(library.activeInstall != nil)
+                Button {
                     importerShown = true
                 } label: {
                     Label("Import Disk Image…", systemImage: "plus")
@@ -24,6 +32,18 @@ struct ImagesSectionView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
+
+            if let install = library.activeInstall {
+                HStack(spacing: 8) {
+                    ProgressView(value: install.fractionCompleted)
+                        .progressViewStyle(.linear)
+                    Text("\(install.imageName) · \(Int(install.fractionCompleted * 100))%")
+                        .font(.caption)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 4)
+            }
 
             if library.library.images.isEmpty {
                 EmptyHintView("No VM images. Import an existing disk image to get started.")
@@ -51,6 +71,17 @@ struct ImagesSectionView: View {
                 _ = try library.createImage(name: url.deletingPathExtension().lastPathComponent,
                                         diskSourceURL: url)
             }
+        }
+        .fileImporter(isPresented: $restoreImporterShown,
+                      allowedContentTypes: [.data],
+                      allowsMultipleSelection: false) { result in
+            guard case let .success(urls) = result, let url = urls.first else { return }
+            restoreImageURL = url
+        }
+        .sheet(item: Binding(
+            get: { restoreImageURL.map { RestoreImageBox(url: $0) } },
+            set: { if $0 == nil { restoreImageURL = nil } })) { box in
+            CreateImageFromRestoreSheet(restoreImageURL: box.url)
         }
         .alert("Rename Image", isPresented: Binding(
             get: { renameTarget != nil },
@@ -99,6 +130,11 @@ struct ImagesSectionView: View {
     }
 }
 
+private struct RestoreImageBox: Identifiable {
+    let url: URL
+    var id: String { url.path }
+}
+
 private struct ImageRow: View {
     @EnvironmentObject private var library: LibraryStore
     let image: VMImage
@@ -113,7 +149,9 @@ private struct ImageRow: View {
                 .foregroundStyle(.tint)
             VStack(alignment: .leading) {
                 Text(image.name).font(.body)
-                Text("\(stateCount) state(s)" + (image.notes.isEmpty ? "" : " · \(image.notes)"))
+                Text("\(stateCount) state(s)"
+                     + (image.macOSVersion.map { " · macOS \($0)" } ?? "")
+                     + (image.notes.isEmpty ? "" : " · \(image.notes)"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
