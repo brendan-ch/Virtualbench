@@ -10,6 +10,7 @@ struct GuestSSHResult: Equatable {
 
 enum GuestSSHError: LocalizedError, Equatable {
     case noIPAddress(mac: String)
+    case leaseFileUnreadable(String)
     case noHostArgument
     case timeout(seconds: Int)
 
@@ -18,6 +19,10 @@ enum GuestSSHError: LocalizedError, Equatable {
         case .noIPAddress(let mac):
             return "No DHCP lease found for guest MAC \(mac). The VM may still be "
                    + "booting; retry in a moment, or pass the guest's IP as host."
+        case .leaseFileUnreadable(let underlying):
+            return "Could not read the DHCP lease file /var/db/dhcpd_leases: \(underlying). "
+                   + "The sandbox blocks this file in development builds; read the guest's "
+                   + "IP inside the guest and pass it as host."
         case .noHostArgument:
             return "Could not determine the guest's IP address. Pass host=<IP> "
                    + "(visible in the guest under System Settings → Network)."
@@ -44,7 +49,12 @@ enum GuestSSH {
     /// the state's MAC address. Throws when no lease exists yet.
     static func leaseIPAddress(for state: VMState) throws -> String {
         let mac = VMConfigurationBuilder.guestMACAddressString(for: state)
-        let text = try readFileText(at: Self.leasesURL)
+        let text: String
+        do {
+            text = try readFileText(at: Self.leasesURL)
+        } catch {
+            throw GuestSSHError.leaseFileUnreadable(error.localizedDescription)
+        }
         guard let address = Self.leaseIPAddress(forMAC: mac, leasesText: text) else {
             throw GuestSSHError.noIPAddress(mac: mac)
         }

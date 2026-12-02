@@ -239,7 +239,14 @@ final class MCPService {
         }
         let running = vmManager.runState(for: stateID).isActive
         let mac = VMConfigurationBuilder.guestMACAddressString(for: state)
-        let address = try? GuestSSH.leaseIPAddress(for: state)
+        var address: String?
+        var leaseErrorDescription: String?
+        do {
+            address = try GuestSSH.leaseIPAddress(for: state)
+        } catch {
+            leaseErrorDescription = (error as? GuestSSHError)?.errorDescription
+                ?? error.localizedDescription
+        }
         let publicKey = try sshKeys.publicKeyBody()
 
         var entry: [String: JSONValue] = [
@@ -259,9 +266,9 @@ final class MCPService {
                 + ">> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"),
         ]
         if address == nil {
-            entry["guest_ip_hint"] = .string(
-                "No DHCP lease found yet for this MAC. Wait for the guest to finish booting "
-                + "and retry, or read the IP inside the guest and pass host=<IP> to ssh_run.")
+            entry["guest_ip_hint"] = .string(leaseErrorDescription
+                ?? "No DHCP lease found yet for this MAC. Wait for the guest to finish booting "
+                   + "and retry, or read the IP inside the guest and pass host=<IP> to ssh_run.")
         }
         return JSONValue.object(entry).encodedString
     }

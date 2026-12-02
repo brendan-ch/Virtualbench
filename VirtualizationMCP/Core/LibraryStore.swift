@@ -185,12 +185,15 @@ final class LibraryStore: ObservableObject {
             let machine = VZVirtualMachine(configuration: configuration)
             let installer = VZMacOSInstaller(virtualMachine: machine,
                                              restoringFromImageAt: restoreImageURL)
-            async let installResult: Void = installer.install()
+            // VZMacOSInstaller.install() asserts the main queue internally; an
+            // `async let` child task runs it on the cooperative pool and crashes
+            // the process. An unstructured task inherits this MainActor context.
+            let installTask = Task { try await installer.install() }
             while !installer.progress.isFinished && !installer.progress.isCancelled {
                 activeInstall?.fractionCompleted = installer.progress.fractionCompleted
                 try await Task.sleep(for: .milliseconds(300))
             }
-            try await installResult
+            try await installTask.value
 
             activeInstall = nil
             writeImageMetadata(image)
