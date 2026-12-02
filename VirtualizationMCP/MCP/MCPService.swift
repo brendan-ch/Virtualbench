@@ -213,16 +213,20 @@ final class MCPService {
         guard vmManager.runState(for: stateID).isActive else {
             throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
         }
-        let user = arguments["user"]?.stringValue ?? NSUserName()
+        let user = arguments["user"]?.stringValue ?? GuestCredentials.guestUsername
         let password = arguments["password"]?.stringValue
+        let elevated = arguments["elevated"]?.boolValue ?? true
         let host = arguments["host"]?.stringValue
         let timeout = arguments["timeout_seconds"]?.intValue ?? GuestSSH.defaultTimeoutSeconds
-        let keys = try sshKeys.ensureKeyMaterial(password: password)
-        let result = try await GuestSSH.runCommand(state: state,
+        let managedPassword = try? library.guestCredentials.password()
+        let keys = try sshKeys.ensureKeyMaterial(password: password ?? managedPassword)
+        let result = try await GuestSSH.runElevatedCommand(state: state,
                                                      user: user,
                                                      command: command,
                                                      host: host,
                                                      password: password,
+                                                     elevated: elevated,
+                                                     managedPassword: managedPassword,
                                                      timeoutSeconds: timeout,
                                                      keys: keys)
         return JSONValue.object([
@@ -255,15 +259,18 @@ final class MCPService {
             "running": .bool(running),
             "guest_mac": .string(mac),
             "guest_ip": address.map { .string($0) } ?? .null,
-            "user_hint": .string(NSUserName()),
+            "user_hint": .string(GuestCredentials.guestUsername),
             "public_key_path": .string(library.baseDirectory
                 .appendingPathComponent("SSH/\(SSHKeyStore.keyName).pub").path),
             "public_key": .string(publicKey),
             "bootstrap": .string(
-                "In the guest (display window or existing shell): enable Remote Login "
-                + "(System Settings → General → Sharing), then run: "
-                + "mkdir -p ~/.ssh && cat /Volumes/vmex/SSH/\(SSHKeyStore.keyName).pub "
-                + ">> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys"),
+                "States installed from a macOS 27+ image need no setup: the first boot "
+                + "provisions the managed agent account (user \(GuestCredentials.guestUsername), "
+                + "the app's managed password, Remote Login enabled, automatic login), and "
+                + "ssh_run elevates via passwordless sudo it installs itself. For older "
+                + "images, enable Remote Login in the guest (System Settings → General → "
+                + "Sharing) and create or reuse an account; ssh_run then authenticates with "
+                + "the managed password via askpass."),
         ]
         if address == nil {
             entry["guest_ip_hint"] = .string(leaseErrorDescription
@@ -360,9 +367,9 @@ enum MCPTool {
         case .listProjects:
             return "List attached projects and uploaded projects."
         case .sshRun:
-            return "Run a shell command inside a running VM state's guest over SSH and get its exit code plus stdout/stderr. Uses the app's managed SSH key (install it once in the guest; see ssh_info) or a caller-supplied password. The guest's IP is resolved automatically; pass host to override."
+            return "Run a shell command inside a running VM state's guest over SSH and get its exit code plus stdout/stderr. Commands run as root by default (passwordless sudo, self-installed on first use); set elevated=false to run as the user. Authenticates with the app's managed key or managed password; the guest's IP is resolved automatically; pass host to override."
         case .sshInfo:
-            return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, suggested user, the app's public key, and the one-time guest bootstrap steps."
+            return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
         }
     }
 
@@ -396,7 +403,10 @@ enum MCPTool {
             properties["state_id"] = .object(["type": .string("string")])
             properties["command"] = .object(["type": .string("string")])
             properties["user"] = .object(["type": .string("string")])
-            properties["password"] = .object(["type": .string("string")])
+            properties["elevated"] = .object(["type": .string("boolean"),
+                                              "description": .string("Run the command as root via sudo (default true).")])
+            properties["password"] = .object(["type": .string("string"),
+                                              "description": .string("SSH password override; the app's managed guest password is used when omitted.")])
             properties["host"] = .object(["type": .string("string"),
                                           "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
             properties["timeout_seconds"] = .object(["type": .string("number")])

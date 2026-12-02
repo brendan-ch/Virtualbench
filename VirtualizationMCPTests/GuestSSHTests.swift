@@ -153,4 +153,59 @@ final class GuestSSHInvocationTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 15)
         XCTAssertTrue(outcome.timedOut)
     }
+
+    func testSudoCommandPasswordlessPath() {
+        let command = GuestSSH.sudoCommand(command: "whoami", password: nil)
+        XCTAssertEqual(command, "sudo -n sh -c 'whoami'")
+    }
+
+    func testSudoCommandPasswordPathInstallsPasswordlessDropIn() {
+        let command = GuestSSH.sudoCommand(command: "whoami", password: "s3cret")
+        XCTAssertTrue(command.hasPrefix("printf '%s\\n' 's3cret' | sudo -S -p '' sh -c '"))
+        XCTAssertTrue(command.contains("/etc/sudoers.d/vmcp-agent"))
+        XCTAssertTrue(command.contains("agent ALL=(ALL) NOPASSWD: ALL"))
+        XCTAssertTrue(command.hasSuffix("whoami'"))
+    }
+
+    func testSudoCommandEscapesSingleQuotes() {
+        let command = GuestSSH.sudoCommand(command: "echo 'a b' && id", password: nil)
+        XCTAssertEqual(command, "sudo -n sh -c 'echo '\\''a b'\\'' && id'")
+        let passworded = GuestSSH.sudoCommand(command: "echo 'x'", password: "p'w")
+        XCTAssertTrue(passworded.contains("printf '%s\\n' 'p'\\''w'"))
+    }
+
+    func testSudoNeedsPasswordDetectsSudoRefusal() {
+        XCTAssertTrue(GuestSSH.sudoNeedsPassword(
+            "sudo: a password is required\nsudo: unable to initialize policy plugin"))
+        XCTAssertFalse(GuestSSH.sudoNeedsPassword("some other failure"))
+    }
+}
+
+@MainActor
+final class GuestCredentialsTests: XCTestCase {
+    func testPasswordIsGeneratedOnceAndPersisted() throws {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vmcp-creds-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = GuestCredentials(baseDirectory: base)
+
+        let first = try store.password()
+        XCTAssertEqual(first.count, 28)
+        XCTAssertEqual(first, first.trimmingCharacters(in: .whitespacesAndNewlines))
+        XCTAssertFalse(first.contains("'"))
+        XCTAssertEqual(first, first.filter { $0.isLetter || $0.isNumber })
+
+        let reloaded = GuestCredentials(baseDirectory: base)
+        XCTAssertEqual(try reloaded.password(), first)
+
+        let persisted = try String(contentsOf: base.appendingPathComponent("Guest/password"),
+                                   encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(persisted, first)
+    }
+
+    func testGuestAccountConstants() {
+        XCTAssertEqual(GuestCredentials.guestUsername, "agent")
+        XCTAssertFalse(GuestCredentials.guestFullName.isEmpty)
+    }
 }

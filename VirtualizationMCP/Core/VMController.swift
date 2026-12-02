@@ -66,9 +66,9 @@ final class VMController: NSObject {
                FileManager.default.fileExists(
                    atPath: store.stateDirectory(state.id)
                        .appendingPathComponent(savedFileName).path) {
-                try await restore(machine: machine, state: state)
+                try await restore(machine: machine, state: state, image: image)
             } else {
-                try await boot(machine: machine)
+                try await boot(machine: machine, image: image)
             }
             if runState == .starting {
                 runState = .running
@@ -80,20 +80,38 @@ final class VMController: NSObject {
         }
     }
 
-    private func boot(machine: VZVirtualMachine) async throws {
-        try await withCheckedThrowingContinuation { continuation in
-            machine.start { result in
-                switch result {
-                case .success:
-                    continuation.resume()
-                case .failure(let error):
-                    continuation.resume(throwing: error)
-                }
+    /// Boots the state's VM fresh. Fresh installs from macOS 27+ images are
+    /// provisioned at first boot with the app-managed agent account: Remote
+    /// Login enabled, automatic login, so agents need no in-guest setup.
+    private func boot(machine: VZVirtualMachine, image: VMImage) async throws {
+        let startOptions = VZMacOSVirtualMachineStartOptions()
+        do {
+            if let store,
+               let password = try? store.guestCredentials.password() {
+                let provisioning = VZMacGuestProvisioningOptions()
+                provisioning.fullName = GuestCredentials.guestFullName
+                provisioning.username = GuestCredentials.guestUsername
+                provisioning.password = password
+                provisioning.logsInAutomatically = true
+                provisioning.enablesRemoteLogin = true
+                try startOptions.setGuestProvisioning(provisioning)
             }
+        } catch {
+            // Provisioning is best-effort: older SDKs, invalid credentials, or
+            // unsupported guests just boot unprovisioned.
+            NSLog("VirtualizationMCP: guest provisioning unavailable: \(error)")
+        }
+        let startError: (any Error)? = await withCheckedContinuation { continuation in
+            machine.start(options: startOptions) { error in
+                continuation.resume(returning: error)
+            }
+        }
+        if let startError {
+            throw startError
         }
     }
 
-    private func restore(machine: VZVirtualMachine, state: VMState) async throws {
+    private func restore(machine: VZVirtualMachine, state: VMState, image: VMImage) async throws {
         guard let store else { return }
         let savedURL = store.stateDirectory(state.id)
             .appendingPathComponent(state.savedStateFileName ?? "saved.vzvmsave")
@@ -130,7 +148,7 @@ final class VMController: NSObject {
         } else {
             // The saved state no longer matches the disk; boot fresh instead.
             do {
-                try await boot(machine: machine)
+                try await boot(machine: machine, image: image)
             } catch {
                 runState = .error("Boot after failed restore: \(error.localizedDescription)")
                 ErrorLog.shared.log("Virtualization",

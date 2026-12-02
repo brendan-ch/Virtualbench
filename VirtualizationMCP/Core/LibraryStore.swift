@@ -13,6 +13,7 @@ final class LibraryStore: ObservableObject {
     }
 
     let baseDirectory: URL
+    let guestCredentials: GuestCredentials
 
     @Published private(set) var library: Library {
         didSet { persist() }
@@ -66,6 +67,7 @@ final class LibraryStore: ObservableObject {
 
     init(baseDirectory: URL) {
         self.baseDirectory = baseDirectory
+        self.guestCredentials = GuestCredentials(baseDirectory: baseDirectory)
         var loaded = try? Self.loadLibrary(from: baseDirectory)
         if loaded == nil {
             let libraryURL = baseDirectory.appendingPathComponent("library.json")

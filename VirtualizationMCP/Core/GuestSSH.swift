@@ -152,6 +152,86 @@ enum GuestSSH {
                               stderr: stderr)
     }
 
+    /// Runs a command as root without any interactive prompt. The first
+    /// attempt uses `sudo -n` (passwordless sudoers drop-in); when sudo still
+    /// requires a password, the managed password is piped to `sudo -S` via
+    /// stdin — never a TTY or GUI prompt — and installs the drop-in for every
+    /// later call. Authentication itself falls back from the managed key to
+    /// the managed password through askpass.
+    static func runElevatedCommand(state: VMState,
+                            user: String,
+                            command: String,
+                            host: String?,
+                            password: String?,
+                            elevated: Bool,
+                            managedPassword: String?,
+                            timeoutSeconds: Int,
+                            keys: SSHKeyMaterial) async throws -> GuestSSHResult {
+        let effectiveCommand = elevated
+            ? Self.sudoCommand(command: command, password: nil)
+            : command
+        var result = try await Self.runCommand(state: state,
+                                               user: user,
+                                               command: effectiveCommand,
+                                               host: host,
+                                               password: password,
+                                               timeoutSeconds: timeoutSeconds,
+                                               keys: keys)
+        let askpassPassword = password ?? managedPassword
+        if result.exitCode == 255, password == nil, let askpassPassword {
+            result = try await Self.runCommand(state: state,
+                                               user: user,
+                                               command: effectiveCommand,
+                                               host: host,
+                                               password: askpassPassword,
+                                               timeoutSeconds: timeoutSeconds,
+                                               keys: keys)
+        }
+        if elevated,
+           result.exitCode != 0,
+           Self.sudoNeedsPassword(result.stderr),
+           let askpassPassword {
+            let passwordedCommand = Self.sudoCommand(command: command, password: askpassPassword)
+            result = try await Self.runCommand(state: state,
+                                               user: user,
+                                               command: passwordedCommand,
+                                               host: host,
+                                               password: password ?? askpassPassword,
+                                               timeoutSeconds: timeoutSeconds,
+                                               keys: keys)
+        }
+        return result
+    }
+
+    /// True when `sudo -n` refused to run because a password would be needed.
+    nonisolated static func sudoNeedsPassword(_ stderr: String) -> Bool {
+        stderr.contains("a password is required")
+    }
+
+    /// Wraps a command in root execution. With no password the command runs
+    /// under `sudo -n` (passwordless once the drop-in exists); with a password
+    /// it is piped to `sudo -S`, which also installs the passwordless drop-in
+    /// so every later command needs nothing at all.
+    nonisolated static func sudoCommand(command: String, password: String?) -> String {
+        let shellQuoted = Self.shellQuote(command)
+        if let password {
+            return "printf '%s\\n' \(Self.shellQuote(password)) | "
+                   + "sudo -S -p '' sh -c "
+                   + Self.shellQuote("if [ ! -f /etc/sudoers.d/vmcp-agent ]; then "
+                                     + "printf '%s\\n' 'agent ALL=(ALL) NOPASSWD: ALL' "
+                                     + "> /etc/sudoers.d/vmcp-agent; "
+                                     + "chmod 0440 /etc/sudoers.d/vmcp-agent; fi; "
+                                     + command)
+        }
+        return "sudo -n sh -c \(shellQuoted)"
+    }
+
+    /// POSIX shell single-quote escaping.
+    nonisolated static func shellQuote(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+
     /// Pure argv construction for tests. `host` must already be resolved.
     nonisolated static func buildArguments(user: String,
                                            host: String,
