@@ -49,20 +49,26 @@ final class MCPServer: ObservableObject {
 
     func start() throws {
         guard !isRunning else { return }
-        let parameters = NWParameters.tcp
-        let port = NWEndpoint.Port(integerLiteral: UInt16(clamping: settings.port))
-        if settings.exposeOnLAN {
-            // Listen on all interfaces (the user opted into LAN exposure).
-            let listener = try NWListener(using: parameters, on: port)
-            self.listener = listener
-            beginAccepting(listener, addressDescription: "*:\(port.rawValue)")
-        } else {
-            // Loopback only.
-            parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
-                host: .ipv4(.loopback), port: port)
-            let listener = try NWListener(using: parameters)
-            self.listener = listener
-            beginAccepting(listener, addressDescription: "127.0.0.1:\(port.rawValue)")
+        do {
+            let parameters = NWParameters.tcp
+            let port = NWEndpoint.Port(integerLiteral: UInt16(clamping: settings.port))
+            if settings.exposeOnLAN {
+                // Listen on all interfaces (the user opted into LAN exposure).
+                let listener = try NWListener(using: parameters, on: port)
+                self.listener = listener
+                beginAccepting(listener, addressDescription: "*:\(port.rawValue)")
+            } else {
+                // Loopback only.
+                parameters.requiredLocalEndpoint = NWEndpoint.hostPort(
+                    host: .ipv4(.loopback), port: port)
+                let listener = try NWListener(using: parameters)
+                self.listener = listener
+                beginAccepting(listener, addressDescription: "127.0.0.1:\(port.rawValue)")
+            }
+        } catch {
+            ErrorLog.shared.log("MCP Server",
+                                "Failed to start on port \(settings.port): \(error.localizedDescription)")
+            throw error
         }
     }
 
@@ -85,6 +91,8 @@ final class MCPServer: ObservableObject {
                 case .failed(let error):
                     self.isRunning = false
                     self.boundAddress = "failed: \(error.localizedDescription)"
+                    ErrorLog.shared.log("MCP Server",
+                                        "Listener failed: \(error.localizedDescription)")
                 case .cancelled:
                     self.isRunning = false
                 default:

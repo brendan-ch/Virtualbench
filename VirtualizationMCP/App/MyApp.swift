@@ -48,10 +48,15 @@ struct VirtualizationMCPApp: App {
         .defaultSize(width: 960, height: 640)
 
         Settings {
-            ServerSettingsView()
-                .environmentObject(serverSettings)
-                .environmentObject(mcpServer)
-                .frame(width: 420)
+            TabView {
+                ServerSettingsView()
+                    .tabItem { Label("Server", systemImage: "server.rack") }
+                DebugLogView()
+                    .tabItem { Label("Debug", systemImage: "ladybug") }
+            }
+            .frame(width: 460, height: 360)
+            .environmentObject(serverSettings)
+            .environmentObject(mcpServer)
         }
     }
 }

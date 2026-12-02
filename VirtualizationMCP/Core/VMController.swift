@@ -122,6 +122,8 @@ final class VMController: NSObject {
                 self.machine = nil
                 manager?.controllerDidStop(stateID: stateID)
                 runState = .error("Resume after restore failed: \(error.localizedDescription)")
+                ErrorLog.shared.log("Virtualization",
+                                    "Resume after restore failed: \(error.localizedDescription)")
                 throw LibraryError.stateBusy(state.id,
                                              reason: "resume after restore failed: \(error.localizedDescription)")
             }
@@ -131,6 +133,8 @@ final class VMController: NSObject {
                 try await boot(machine: machine)
             } catch {
                 runState = .error("Boot after failed restore: \(error.localizedDescription)")
+                ErrorLog.shared.log("Virtualization",
+                                    "Boot after failed restore: \(error.localizedDescription)")
             }
         }
         store.discardSavedMachineState(stateID: state.id)
@@ -237,6 +241,7 @@ final class VMController: NSObject {
         machine = nil
         if let reason {
             runState = .error(reason)
+            ErrorLog.shared.log("Virtualization", reason)
         } else {
             runState = .idle
         }

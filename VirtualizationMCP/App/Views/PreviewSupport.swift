@@ -34,3 +34,15 @@ private func makePreviewDisk(named name: String) throws -> URL {
     try LibraryStore.createRawDiskImage(at: url, sizeBytes: 1024)
     return url
 }
+
+/// A sample MCP server wired to a temporary preview library.
+@MainActor
+func previewServer() -> MCPServer {
+    let store = LibraryStore(baseDirectory: URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("preview-\(UUID().uuidString)", isDirectory: true))
+    let manager = VMManager(library: store)
+    let exchange = ProjectExchange(store: store)
+    let settings = MCPServerSettings()
+    return MCPServer(library: store, vmManager: manager,
+                     exchange: exchange, settings: settings)
+}
