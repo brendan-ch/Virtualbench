@@ -372,8 +372,19 @@ extern "C" {
 
 #if defined(__OBJC__)
 
-@class NSURL;
 @class NSInvocation;
+/// Verifies that DiskImageKit can stack a per-state ASIF overlay layer on top
+/// of a read-only base disk of each format we may ship as a VM image.
+SWIFT_CLASS("_TtC22VirtualizationMCPTests22DiskImageStackingTests")
+@interface DiskImageStackingTests : XCTestCase
+- (BOOL)testStackAsifOverlayOnRawBaseAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (BOOL)testStackAsifOverlayOnAsifBaseAndReturnError:(NSError * _Nullable * _Nullable)error;
+- (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
+- (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
+@class NSURL;
 /// Shared fixture: a fresh temporary base directory per test.
 SWIFT_CLASS("_TtC22VirtualizationMCPTests20LibraryStoreTestCase")
 @interface LibraryStoreTestCase : XCTestCase

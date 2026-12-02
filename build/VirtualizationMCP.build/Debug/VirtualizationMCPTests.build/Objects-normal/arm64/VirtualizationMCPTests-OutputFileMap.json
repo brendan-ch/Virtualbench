@@ -146,6 +146,16 @@
     "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager.swiftdeps",
     "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/VMManager~partial.swiftmodule"
   },
+  "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/DiskImageStackingTests.swift" : {
+    "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftconstvalues",
+    "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.d",
+    "diagnostics" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.dia",
+    "index-unit-output-path" : "/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
+    "llvm-bc" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.bc",
+    "object" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.o",
+    "swift-dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests.swiftdeps",
+    "swiftmodule" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/DiskImageStackingTests~partial.swiftmodule"
+  },
   "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCPTests/LibraryStoreTests.swift" : {
     "const-values" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.swiftconstvalues",
     "dependencies" : "/Users/bchendev/Developer/VirtualizationMCP/build/VirtualizationMCP.build/Debug/VirtualizationMCPTests.build/Objects-normal/arm64/LibraryStoreTests.d",
