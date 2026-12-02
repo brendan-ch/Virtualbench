@@ -1,3 +1,4 @@
 /Users/bchendev/Developer/VirtualizationMCP/build/Debug/VirtualizationMCP.app
 /Users/bchendev/Developer/VirtualizationMCP/build/Debug/VirtualizationMCP.app
 /Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/Debug/VirtualizationMCP.app
+/Users/bchendev/.local/share/opencode/worktree/6bcbd8/agent-interaction-with-vm/build/Debug/VirtualizationMCP.app
