@@ -43,6 +43,7 @@ making changes; it collects the traps we have actually hit.
 
 - Every view lives in its own file under `App/Views/`.
 - Add `#Preview` macros for every view; previews build realistic content from a temporary library (`PreviewSupport`), never from the user's real one.
+- Previews fail with `UnsupportedProductTypeError` when the **active scheme is the test target** — previews only render under the app scheme (`VirtualizationMCP`). Always check the active scheme before debugging preview errors.
 - Keep error surfaces uniform: store throws `LibraryError`; views show `error.localizedDescription` in an alert.
 
 ## Hygiene
