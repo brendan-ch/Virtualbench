@@ -1,0 +1,2 @@
+/Users/bchendev/Developer/VirtualizationMCP/build/Debug/VirtualizationMCP.app
+/Users/bchendev/Developer/VirtualizationMCP/build/Debug/VirtualizationMCP.app

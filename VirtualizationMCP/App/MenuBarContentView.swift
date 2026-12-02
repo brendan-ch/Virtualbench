@@ -37,3 +37,30 @@ struct MenuBarContentView: View {
         .frame(width: 260)
     }
 }
+
+#Preview("Menu Bar") {
+    MenuBarContentView()
+        .environmentObject(previewLibrary())
+}
+
+private func previewLibrary() -> LibraryStore {
+    let base = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("preview-menubar-\(UUID().uuidString)", isDirectory: true)
+    let store = LibraryStore(baseDirectory: base)
+    guard let source = try? makePreviewDisk() else { return store }
+    if let image = try? store.createImage(name: "macOS 27.2 base", diskSourceURL: source) {
+        _ = try? store.createState(fromImage: image.id, name: "agent-primary",
+                                   cpuCount: 4, memorySizeBytes: 8_589_934_592)
+        _ = try? store.setSavedMachineState(store.library.states[0].id,
+                                            fileName: "saved.vzvmsave")
+        _ = try? store.beginSession(store.library.states[0].id, sessionID: "preview-session")
+    }
+    return store
+}
+
+private func makePreviewDisk() throws -> URL {
+    let url = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("preview-\(UUID().uuidString)-disk.img")
+    try LibraryStore.createRawDiskImage(at: url, sizeBytes: 1024)
+    return url
+}

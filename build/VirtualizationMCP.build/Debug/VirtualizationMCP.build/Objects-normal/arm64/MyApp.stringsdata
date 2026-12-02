@@ -1,0 +1,24 @@
+{
+  "source": "/Users/bchendev/Developer/VirtualizationMCP/VirtualizationMCP/App/MyApp.swift",
+  "tables": {
+    "Localizable": [
+      {
+        "comment": "",
+        "key": "Virtualization Environments",
+        "location": {
+          "startingColumn": 22,
+          "startingLine": 12
+        }
+      },
+      {
+        "comment": "",
+        "key": "Virtualization Manager",
+        "location": {
+          "startingColumn": 16,
+          "startingLine": 18
+        }
+      }
+    ]
+  },
+  "version": 1
+}

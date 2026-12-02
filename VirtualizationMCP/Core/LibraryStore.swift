@@ -341,6 +341,8 @@ final class LibraryStore: ObservableObject {
     /// Creates a RAW disk image by truncating an empty file; the Virtualization
     /// framework accepts RAW images directly.
     static func createRawDiskImage(at url: URL, sizeBytes: Int64) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: url.path, contents: nil)
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }

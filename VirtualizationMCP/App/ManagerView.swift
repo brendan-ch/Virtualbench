@@ -33,6 +33,65 @@ struct ManagerView: View {
     }
 }
 
+#Preview("Manager") {
+    ManagerView()
+        .environmentObject(previewLibrary())
+        .frame(width: 780, height: 560)
+}
+
+#Preview("Manager – Empty") {
+    ManagerView()
+        .environmentObject(LibraryStore(baseDirectory: URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("preview-empty-\(UUID().uuidString)")))
+        .frame(width: 780, height: 560)
+}
+
+/// Builds a sample library on disk so previews show realistic content without
+/// touching the user's real library.
+private func previewLibrary() -> LibraryStore {
+    let base = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("preview-\(UUID().uuidString)", isDirectory: true)
+    let store = LibraryStore(baseDirectory: base)
+    for (index, name) in ["macOS 27.2 base", "macOS 26.6 base"].enumerated() {
+        guard let source = try? makePreviewDisk(named: "disk-\(index).img") else { continue }
+        if let image = try? store.createImage(name: name, diskSourceURL: source) {
+            _ = try? store.createState(fromImage: image.id, name: "agent-primary",
+                                       notes: "default agent runner",
+                                       cpuCount: 4, memorySizeBytes: 8_589_934_592)
+            _ = try? store.createState(fromImage: image.id, name: "agent-secondary",
+                                       cpuCount: 2, memorySizeBytes: 4_294_967_296)
+            if let first = store.library.states.first,
+               let disk = try? store.addExtraDisk(first.id, sizeBytes: 34_359_738_368) {
+                _ = disk
+            }
+            _ = try? store.setSavedMachineState(
+                store.library.states[1].id, fileName: "saved.vzvmsave")
+        }
+    }
+    return store
+}
+
+private func makePreviewDisk(named name: String) throws -> URL {
+    let url = URL(fileURLWithPath: NSTemporaryDirectory())
+        .appendingPathComponent("preview-\(UUID().uuidString)-\(name)")
+    try LibraryStore.createRawDiskImage(at: url, sizeBytes: 1024)
+    return url
+}
+
+// MARK: - Sheet previews
+
+#Preview("Create State Sheet") {
+    let store = previewLibrary()
+    return CreateStateSheet(image: store.library.images[0])
+        .environmentObject(store)
+}
+
+#Preview("Edit State Sheet") {
+    let store = previewLibrary()
+    return EditStateSheet(state: store.library.states[0])
+        .environmentObject(store)
+}
+
 // MARK: - Images
 
 private struct ImagesSection: View {
@@ -82,7 +141,7 @@ private struct ImagesSection: View {
                       allowsMultipleSelection: false) { result in
             guard case let .success(urls) = result, let url = urls.first else { return }
             run {
-                try library.createImage(name: url.deletingPathExtension().lastPathComponent,
+                _ = try library.createImage(name: url.deletingPathExtension().lastPathComponent,
                                         diskSourceURL: url)
             }
         }
@@ -318,7 +377,7 @@ private struct CreateStateSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                 Button("Create") {
                     do {
-                        try library.createState(
+                        _ = try library.createState(
                             fromImage: image.id,
                             name: name,
                             cpuCount: max(1, cpuCount),

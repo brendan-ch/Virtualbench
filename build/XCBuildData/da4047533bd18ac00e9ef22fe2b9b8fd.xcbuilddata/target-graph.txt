@@ -1,0 +1,4 @@
+Target dependency graph (2 targets)
+Target 'VirtualizationMCPTests' in project 'VirtualizationMCP'
+➜ Explicit dependency on target 'VirtualizationMCP' in project 'VirtualizationMCP'
+Target 'VirtualizationMCP' in project 'VirtualizationMCP' (no dependencies)
