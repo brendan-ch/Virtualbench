@@ -200,7 +200,7 @@ enum VMConfigurationBuilder {
         // with a 4 GiB floor in practice. Use saturating arithmetic: extreme
         // input values must not trap.
         let clampedCPU = max(2, cpuCount % 2 == 0 ? cpuCount : cpuCount + 1)
-        let minimumMemory = UInt64(4) * 1_048_576 * 1_048_576
+        let minimumMemory = UInt64(4) * 1_073_741_824
         let roundedMemory: UInt64
         if memorySizeBytes > UInt64.max - 1_048_575 {
             roundedMemory = UInt64.max
