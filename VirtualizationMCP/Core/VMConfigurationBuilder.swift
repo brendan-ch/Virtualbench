@@ -1,0 +1,195 @@
+import Foundation
+import Virtualization
+import DiskImageKit
+
+enum VMConfigurationError: LocalizedError {
+    case missingHardwareModel(UUID)
+    case machineIdentifierCorrupt(UUID)
+    case baseDiskMissing(String)
+    case incompatibleOverlay(UUID, underlying: String)
+    case clampingFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .missingHardwareModel(let id):
+            return "VM image \(id) has no hardware model. Images must be created from a macOS restore image."
+        case .machineIdentifierCorrupt(let id):
+            return "The machine identifier of VM state \(id) is corrupt."
+        case .baseDiskMissing(let path):
+            return "The base disk image is missing at \(path)."
+        case .incompatibleOverlay(let id, let underlying):
+            return "The overlay of state \(id) is incompatible with the base image (\(underlying)). Reset the state to fix."
+        case .clampingFailed(let message):
+            return message
+        }
+    }
+}
+
+/// Builds a validated `VZVirtualMachineConfiguration` from an image (OS) and a
+/// state (RAM/CPU/storage allocation + identity), mirroring Apple's
+/// `sharedBaseImageSampleApp`: a read-only base image plus a per-state ASIF
+/// overlay layer stacked with DiskImageKit.
+@MainActor
+enum VMConfigurationBuilder {
+
+    static func build(image: VMImage,
+                      state: VMState,
+                      store: LibraryStore) async throws -> VZVirtualMachineConfiguration {
+        let exchangeURL = store.exchangeDirectory()
+
+        // Platform: hardware model comes from the image; machine identity is per state.
+        guard let hardwareModelData = image.hardwareModelData,
+              let hardwareModel = VZMacHardwareModel(dataRepresentation: hardwareModelData) else {
+            throw VMConfigurationError.missingHardwareModel(image.id)
+        }
+        guard let machineIdentifier = VZMacMachineIdentifier(
+            dataRepresentation: state.machineIdentifierData) else {
+            throw VMConfigurationError.machineIdentifierCorrupt(state.id)
+        }
+
+        let auxiliaryStorage = try makeAuxiliaryStorage(image: image, state: state,
+                                                        hardwareModel: hardwareModel,
+                                                        store: store)
+        let macPlatform = VZMacPlatformConfiguration()
+        macPlatform.hardwareModel = hardwareModel
+        macPlatform.machineIdentifier = machineIdentifier
+        macPlatform.auxiliaryStorage = auxiliaryStorage
+
+        let configuration = VZVirtualMachineConfiguration()
+        configuration.platform = macPlatform
+        configuration.bootLoader = VZMacOSBootLoader()
+
+        let (cpuCount, memorySize) = try clampResources(cpuCount: state.cpuCount,
+                                                        memorySizeBytes: state.memorySizeBytes)
+        configuration.cpuCount = cpuCount
+        configuration.memorySize = memorySize
+
+        // Storage: stacked base image (read-only) + per-state overlay (writable),
+        // then any extra disks from the state's storage allocation.
+        let bootDisk = try await makeBootDiskAttachment(image: image, state: state, store: store)
+        var storageDevices: [VZStorageDeviceConfiguration] = [
+            VZVirtioBlockDeviceConfiguration(attachment: bootDisk)
+        ]
+        for disk in state.extraDisks {
+            let diskURL = store.stateDirectory(state.id).appendingPathComponent(disk.fileName)
+            let attachment = try VZDiskImageStorageDeviceAttachment(url: diskURL,
+                                                                    readOnly: disk.readOnly)
+            storageDevices.append(VZVirtioBlockDeviceConfiguration(attachment: attachment))
+        }
+        configuration.storageDevices = storageDevices
+
+        // Graphics are configured whenever the VM runs, independent of viewers.
+        let graphics = VZMacGraphicsDeviceConfiguration()
+        graphics.displays = [
+            VZMacGraphicsDisplayConfiguration(widthInPixels: 1920,
+                                              heightInPixels: 1200,
+                                              pixelsPerInch: 110)
+        ]
+        configuration.graphicsDevices = [graphics]
+
+        configuration.networkDevices = [makeNetworkDevice(state: state)]
+        configuration.directorySharingDevices = [makeDirectorySharingDevice(exchangeURL: exchangeURL)]
+
+        configuration.keyboards = [VZMacKeyboardConfiguration()]
+        configuration.pointingDevices = [VZMacTrackpadConfiguration()]
+        configuration.audioDevices = [makeAudioDevice()]
+
+        try configuration.validate()
+        try configuration.validateSaveRestoreSupport()
+        return configuration
+    }
+
+    // MARK: - Pieces
+
+    /// Each state owns a copy of the image's auxiliary storage (NVRAM/boot
+    /// configuration); created on demand, never regenerated afterwards.
+    private static func makeAuxiliaryStorage(image: VMImage,
+                                             state: VMState,
+                                             hardwareModel: VZMacHardwareModel,
+                                             store: LibraryStore) throws -> VZMacAuxiliaryStorage {
+        let url = store.stateDirectory(state.id).appendingPathComponent("AuxiliaryStorage.img")
+        if FileManager.default.fileExists(atPath: url.path) {
+            return VZMacAuxiliaryStorage(contentsOf: url)
+        }
+        let storage = try VZMacAuxiliaryStorage(creatingStorageAt: url,
+                                                hardwareModel: hardwareModel,
+                                                options: [])
+        return storage
+    }
+
+    /// Boots from `base image (read-only) + per-state overlay (writable)`.
+    /// The overlay is created on first start by DiskImageKit; existing overlays
+    /// are re-opened so the environment keeps its changes across restarts.
+    private static func makeBootDiskAttachment(image: VMImage,
+                                               state: VMState,
+                                               store: LibraryStore) async throws -> VZDiskImageStorageDeviceAttachment {
+        let baseDiskURL = try store.imageDiskURL(image.id)
+        let overlayURL = store.stateDirectory(state.id).appendingPathComponent("overlay.asif")
+        let attachment: VZDiskImageStorageDeviceAttachment = try await Task.detached(priority: .userInitiated) {
+            guard FileManager.default.fileExists(atPath: baseDiskURL.path) else {
+                throw VMConfigurationError.baseDiskMissing(baseDiskURL.path)
+            }
+            let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
+            let stacked: StackedImage
+            if FileManager.default.fileExists(atPath: overlayURL.path) {
+                let overlayImage = try DiskImage(opening: .open(url: overlayURL))
+                stacked = try baseImage.appending(overlayImage)
+            } else {
+                stacked = try baseImage.appending(.asifLayer(url: overlayURL, type: .overlay))
+            }
+            return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
+        }.value
+        return attachment
+    }
+
+    private static func clampResources(cpuCount: Int,
+                                       memorySizeBytes: UInt64) throws -> (Int, UInt64) {
+        guard cpuCount >= 1 else {
+            throw VMConfigurationError.clampingFailed("CPU count must be at least 1.")
+        }
+        // macOS guests require at least 2 vCPUs and memory in 1 MiB granularity
+        // with a 4 GiB floor in practice.
+        let clampedCPU = max(2, cpuCount % 2 == 0 ? cpuCount : cpuCount + 1)
+        let minimumMemory = UInt64(4) * 1_048_576 * 1_048_576
+        let roundedMemory = ((memorySizeBytes + 1_048_575) / 1_048_576) * 1_048_576
+        let clampedMemory = max(minimumMemory, roundedMemory)
+        return (clampedCPU, clampedMemory)
+    }
+
+    /// Deterministic, locally administered MAC derived from the machine
+    /// identifier so a state keeps its DHCP lease across restarts and no two
+    /// states ever share one while running concurrently.
+    private static func makeNetworkDevice(state: VMState) -> VZVirtioNetworkDeviceConfiguration {
+        let device = VZVirtioNetworkDeviceConfiguration()
+        let data = state.machineIdentifierData
+        var bytes = [UInt8](repeating: 0, count: 3)
+        for (index, byte) in data.enumerated() {
+            bytes[index % 3] ^= byte
+        }
+        let mac = VZMACAddress(string: String(format: "d6:a7:58:%02x:%02x:%02x",
+                                             bytes[0], bytes[1], bytes[2])) ?? VZMACAddress(string: "d6:a7:58:01:01:01")!
+        device.macAddress = mac
+        device.attachment = VZNATNetworkDeviceAttachment()
+        return device
+    }
+
+    /// One stable shared directory (the Exchange root) is mounted into every
+    /// VM; projects attach/detach by symlink inside it, without restarts.
+    private static func makeDirectorySharingDevice(exchangeURL: URL) -> VZVirtioFileSystemDeviceConfiguration {
+        let share = VZMultipleDirectoryShare(directories: [
+            "Exchange": VZSharedDirectory(url: exchangeURL, readOnly: false),
+        ])
+        let configuration = VZVirtioFileSystemDeviceConfiguration(tag: "vmex")
+        configuration.share = share
+        return configuration
+    }
+
+    private static func makeAudioDevice() -> VZVirtioSoundDeviceConfiguration {
+        let audio = VZVirtioSoundDeviceConfiguration()
+        audio.streams = [
+            VZVirtioSoundDeviceOutputStreamConfiguration(),
+            VZVirtioSoundDeviceInputStreamConfiguration(),
+        ]
+        return audio
+    }
+}

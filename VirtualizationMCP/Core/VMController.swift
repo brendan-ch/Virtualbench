@@ -1,0 +1,262 @@
+import Combine
+import Foundation
+import Virtualization
+
+/// The app-level view of a VM's lifecycle.
+enum VMRunState: Equatable {
+    case idle
+    case starting
+    case running
+    case paused
+    case stopping
+    case error(String)
+
+    var isActive: Bool {
+        switch self {
+        case .running, .paused, .starting, .stopping:
+            return true
+        case .idle, .error:
+            return false
+        }
+    }
+}
+
+/// Wraps one `VZVirtualMachine` for a single VM state: start (boot or restore),
+/// stop, and save. Delegate callbacks arrive on the VM's queue and are hopped
+/// back to the main actor, where all of this class's API lives.
+@MainActor
+final class VMController: NSObject {
+    let stateID: UUID
+    private(set) var machine: VZVirtualMachine?
+    @Published private(set) var runState: VMRunState = .idle
+
+    private weak var store: LibraryStore?
+    private weak var manager: VMManager?
+
+    init(stateID: UUID, store: LibraryStore, manager: VMManager) {
+        self.stateID = stateID
+        self.store = store
+        self.manager = manager
+        super.init()
+    }
+
+    /// Boots the state's VM. If a saved machine state exists it is restored
+    /// (falling back to a fresh boot if restore fails, per Apple's sample).
+    func start(image: VMImage, state: VMState) async throws {
+        guard !runState.isActive else {
+            throw LibraryError.stateBusy(state.id, reason: "VM is already running or transitioning")
+        }
+        runState = .starting
+        do {
+            let configuration = try await VMConfigurationBuilder.build(image: image,
+                                                                       state: state,
+                                                                       store: store!)
+            let machine = VZVirtualMachine(configuration: configuration)
+            machine.delegate = self
+            self.machine = machine
+
+            if let savedFileName = state.savedStateFileName,
+               let store,
+               FileManager.default.fileExists(
+                   atPath: store.stateDirectory(state.id)
+                       .appendingPathComponent(savedFileName).path) {
+                await restore(machine: machine, state: state)
+            } else {
+                try await boot(machine: machine)
+            }
+            if runState == .starting {
+                runState = .running
+            }
+        } catch {
+            runState = .idle
+            machine = nil
+            throw error
+        }
+    }
+
+    private func boot(machine: VZVirtualMachine) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            machine.start { result in
+                switch result {
+                case .success:
+                    continuation.resume()
+                case .failure(let error):
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func restore(machine: VZVirtualMachine, state: VMState) async {
+        guard let store else { return }
+        let savedURL = store.stateDirectory(state.id)
+            .appendingPathComponent(state.savedStateFileName ?? "saved.vzvmsave")
+        let restored: Bool = await withCheckedContinuation { continuation in
+            machine.restoreMachineStateFrom(url: savedURL) { error in
+                continuation.resume(returning: error == nil)
+            }
+        }
+        if restored {
+            do {
+                try await withCheckedThrowingContinuation { continuation in
+                    machine.resume { result in
+                        switch result {
+                        case .success: continuation.resume()
+                        case .failure(let error): continuation.resume(throwing: error)
+                        }
+                    }
+                }
+            } catch {
+                runState = .error("Resume after restore failed: \(error.localizedDescription)")
+            }
+        } else {
+            // The saved state no longer matches the disk; boot fresh instead.
+            do {
+                try await boot(machine: machine)
+            } catch {
+                runState = .error("Boot after failed restore: \(error.localizedDescription)")
+            }
+        }
+        store.discardSavedMachineState(stateID: state.id)
+    }
+
+    /// Asks the guest to shut down; completion is observed via the delegate
+    /// (`didTransitionToState(.stopped)` / `guestDidStop`).
+    func requestStop() throws {
+        guard let machine, runState == .running || runState == .paused else {
+            throw LibraryError.stateBusy(stateID, reason: "VM is not running")
+        }
+        runState = .stopping
+        do {
+            try machine.requestStop()
+        } catch {
+            runState = .running
+            throw LibraryError.stateBusy(stateID, reason: "Guest cannot be asked to stop: \(error.localizedDescription)")
+        }
+    }
+
+    /// Destructive stop, bypassing the guest. Use only when a graceful stop
+    /// does not complete.
+    func forceStop() async throws {
+        guard let machine, runState.isActive else {
+            throw LibraryError.stateBusy(stateID, reason: "VM is not running")
+        }
+        runState = .stopping
+        try await withCheckedThrowingContinuation { continuation in
+            machine.stop { error in
+                switch error {
+                case nil: continuation.resume()
+                case .some(let error): continuation.resume(throwing: error)
+                }
+            }
+        }
+        runState = .idle
+        self.machine = nil
+        manager?.controllerDidStop(stateID: stateID)
+    }
+
+    /// Pauses the VM, writes its full machine state, then resumes running.
+    /// The saved state is only valid for this exact configuration.
+    func saveMachineState() async throws {
+        guard let machine, runState == .running else {
+            throw LibraryError.stateBusy(stateID, reason: "VM must be running to save state")
+        }
+        guard let store else { return }
+        runState = .paused
+
+        try await withCheckedThrowingContinuation { continuation in
+            machine.pause { result in
+                switch result {
+                case .success: continuation.resume()
+                case .failure(let error): continuation.resume(throwing: error)
+                }
+            }
+        }
+        do {
+            let saveURL = store.stateDirectory(stateID).appendingPathComponent("saved.vzvmsave")
+            try await withCheckedThrowingContinuation { continuation in
+                machine.saveMachineStateTo(url: saveURL) { error in
+                    switch error {
+                    case nil: continuation.resume()
+                    case .some(let error): continuation.resume(throwing: error)
+                    }
+                }
+            }
+            try store.setSavedMachineState(stateID, fileName: "saved.vzvmsave")
+            try await resume()
+            runState = .running
+        } catch {
+            // Saving failed: get back to a running state and surface the error.
+            try? await resume()
+            runState = .running
+            throw error
+        }
+    }
+
+    private func resume() async throws {
+        guard let machine else { return }
+        try await withCheckedThrowingContinuation { continuation in
+            machine.resume { result in
+                switch result {
+                case .success: continuation.resume()
+                case .failure(let error): continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func handleStopped(reason: String?) {
+        machine = nil
+        if let reason {
+            runState = .error(reason)
+        } else {
+            runState = .idle
+        }
+        manager?.controllerDidStop(stateID: stateID)
+    }
+}
+
+extension VMController: VZVirtualMachineDelegate {
+    nonisolated func virtualMachine(_ virtualMachine: VZVirtualMachine,
+                                    didTransitionToState state: VZVirtualMachine.State) {
+        Task { @MainActor in
+            switch state {
+            case .starting, .restoring:
+                if self.runState == .idle { self.runState = .starting }
+            case .running:
+                if self.runState != .stopping { self.runState = .running }
+            case .paused, .pausing:
+                if self.runState != .stopping { self.runState = .paused }
+            case .stopping:
+                self.runState = .stopping
+            case .resuming, .saving:
+                break
+            case .stopped:
+                self.handleStopped(reason: nil)
+            case .error:
+                self.handleStopped(reason: "The virtual machine encountered an unrecoverable error.")
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    nonisolated func virtualMachine(_ virtualMachine: VZVirtualMachine,
+                                    didStopWithError error: any Error) {
+        Task { @MainActor in
+            self.handleStopped(reason: error.localizedDescription)
+        }
+    }
+
+    nonisolated func guestDidStop(_ virtualMachine: VZVirtualMachine) {
+        Task { @MainActor in
+            self.handleStopped(reason: nil)
+        }
+    }
+
+    nonisolated func virtualMachine(_ virtualMachine: VZVirtualMachine,
+                                    networkDevice: VZNetworkDevice,
+                                    attachmentWasDisconnectedWithError error: any Error) {
+        // Transient; the framework reconnects during device resets and boots.
+    }
+}

@@ -25,6 +25,21 @@ final class LibraryStore: ObservableObject {
     private var imagesDirectory: URL { baseDirectory.appendingPathComponent("Images", isDirectory: true) }
     private var statesDirectory: URL { baseDirectory.appendingPathComponent("States", isDirectory: true) }
 
+    /// The stable shared root mounted into every VM (virtiofs tag "vmex").
+    /// Projects attach/detach via symlinks inside it; uploaded projects are
+    /// materialized under Uploads/.
+    func exchangeDirectory() -> URL {
+        let url = baseDirectory.appendingPathComponent("Exchange", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: url.appendingPathComponent("Uploads", isDirectory: true),
+            withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: url.appendingPathComponent("Projects", isDirectory: true),
+            withIntermediateDirectories: true)
+        return url
+    }
+
     init(baseDirectory: URL) {
         self.baseDirectory = baseDirectory
         if let loaded = try? Self.loadLibrary(from: baseDirectory) {

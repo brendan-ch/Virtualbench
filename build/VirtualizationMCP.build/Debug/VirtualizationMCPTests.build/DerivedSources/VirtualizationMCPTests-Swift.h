@@ -347,6 +347,7 @@ extern "C" {
 #pragma clang diagnostic ignored "-Watimport-in-framework-header"
 #endif
 @import ObjectiveC;
+@import Virtualization;
 @import XCTest;
 #endif
 
@@ -432,6 +433,23 @@ SWIFT_CLASS("_TtC22VirtualizationMCPTests14StateCRUDTests")
 - (nonnull instancetype)initWithInvocation:(NSInvocation * _Nullable)invocation OBJC_DESIGNATED_INITIALIZER;
 - (nonnull instancetype)initWithSelector:(SEL _Nonnull)selector OBJC_DESIGNATED_INITIALIZER;
 - (nonnull instancetype)init OBJC_DESIGNATED_INITIALIZER;
+@end
+
+/// Wraps one <code>VZVirtualMachine</code> for a single VM state: start (boot or restore),
+/// stop, and save. Delegate callbacks arrive on the VM’s queue and are hopped
+/// back to the main actor, where all of this class’s API lives.
+SWIFT_CLASS("_TtC22VirtualizationMCPTests12VMController")
+@interface VMController : NSObject
+- (nonnull instancetype)init SWIFT_UNAVAILABLE;
++ (nonnull instancetype)new SWIFT_UNAVAILABLE_MSG("-init is unavailable");
+@end
+
+@class VZVirtualMachine;
+@class VZNetworkDevice;
+@interface VMController (SWIFT_EXTENSION(VirtualizationMCPTests)) <VZVirtualMachineDelegate>
+- (void)virtualMachine:(VZVirtualMachine * _Nonnull)virtualMachine didStopWithError:(NSError * _Nonnull)error;
+- (void)guestDidStopVirtualMachine:(VZVirtualMachine * _Nonnull)virtualMachine;
+- (void)virtualMachine:(VZVirtualMachine * _Nonnull)virtualMachine networkDevice:(VZNetworkDevice * _Nonnull)networkDevice attachmentWasDisconnectedWithError:(NSError * _Nonnull)error;
 @end
 
 #endif // defined(__OBJC__)
