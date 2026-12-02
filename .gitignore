@@ -64,3 +64,6 @@ fastlane/test_output
 # Build products (xcodebuild writes to ./build in this project)
 build/
 DerivedData/
+
+# Playwright MCP session artifacts
+.playwright-mcp/
