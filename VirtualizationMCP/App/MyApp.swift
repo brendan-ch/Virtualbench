@@ -18,7 +18,9 @@ struct VirtualizationMCPApp: App {
         let server = MCPServer(library: store, vmManager: manager,
                                exchange: exchange, settings: settings)
         _mcpServer = StateObject(wrappedValue: server)
-        try? server.start()
+        if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == nil {
+            try? server.start()
+        }
     }
 
     var body: some Scene {
