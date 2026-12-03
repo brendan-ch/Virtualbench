@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// One executed remote command: raw streams plus the process exit status.
 /// A non-zero exit is a normal outcome, not a transport error.
@@ -12,6 +13,7 @@ enum GuestSSHError: LocalizedError, Equatable {
     case noIPAddress(mac: String)
     case leaseFileUnreadable(String)
     case noHostArgument
+    case guestNotLocated(reachable: [String])
     case timeout(seconds: Int)
 
     var errorDescription: String? {
@@ -21,11 +23,16 @@ enum GuestSSHError: LocalizedError, Equatable {
                    + "booting; retry in a moment, or pass the guest's IP as host."
         case .leaseFileUnreadable(let underlying):
             return "Could not read the DHCP lease file /var/db/dhcpd_leases: \(underlying). "
-                   + "The sandbox blocks this file in development builds; read the guest's "
-                   + "IP inside the guest and pass it as host."
+                   + "Falling back to probing the local NAT subnet for the guest."
         case .noHostArgument:
             return "Could not determine the guest's IP address. Pass host=<IP> "
                    + "(visible in the guest under System Settings → Network)."
+        case .guestNotLocated(let reachable):
+            return "Could not identify the guest on the NAT subnet "
+                   + (reachable.isEmpty ? "(no SSH listener found). "
+                                         : "(reachable: \(reachable.joined(separator: ", ")); "
+                                           + "none matched the managed known-hosts key). ")
+                   + "Pass host=<IP> (visible in the guest under System Settings → Network)."
         case .timeout(let seconds):
             return "SSH command did not finish within \(seconds) seconds."
         }
@@ -111,6 +118,177 @@ enum GuestSSH {
         return "0" + value.lowercased()
     }
 
+    // MARK: - NAT subnet probe
+
+    /// The VZ NAT subnet is fixed by macOS's Internet-sharing configuration.
+    nonisolated static let natSubnetPrefix = "192.168.64."
+    nonisolated static let probeConnectTimeout: TimeInterval = 0.4
+    nonisolated static let probeBatchSize = 64
+
+    /// Pure candidate list: `prefix.2` through `prefix.254` (the DHCP range
+    /// starts above the host's own address on `.1`), sorted by last octet.
+    nonisolated static func natSubnetAddresses(prefix: String = natSubnetPrefix) -> [String] {
+        (2...254).map { prefix + String($0) }
+    }
+
+    /// Resolves the guest's address without the lease file: probe the NAT
+    /// subnet for SSH listeners, then attribute a candidate by matching its
+    /// host key against the managed known-hosts entries. A lone reachable
+    /// candidate is returned even when attribution fails (single-VM case).
+    static func probeGuestAddress(keys: SSHKeyMaterial) async throws -> String {
+        let reachable = await reachableSSHHosts(in: natSubnetAddresses(),
+                                                timeout: probeConnectTimeout)
+        guard !reachable.isEmpty else {
+            throw GuestSSHError.guestNotLocated(reachable: [])
+        }
+        guard reachable.count > 1 else { return reachable[0] }
+
+        let knownText = (try? String(contentsOf: keys.knownHostsURL, encoding: .utf8)) ?? ""
+        let knownBlobs = knownHostsKeyBlobs(in: knownText)
+        var attributed: [String] = []
+        for host in reachable {
+            let scanned = await scannedHostKeyBlobs(host: host)
+            if !scanned.isDisjoint(with: knownBlobs) {
+                attributed.append(host)
+            }
+        }
+        guard attributed.count == 1 else {
+            throw GuestSSHError.guestNotLocated(reachable: reachable)
+        }
+        return attributed[0]
+    }
+
+    /// Addresses with an open SSH port, found in concurrent batches.
+    nonisolated static func reachableSSHHosts(in addresses: [String],
+                                              timeout: TimeInterval) async -> [String] {
+        var found: [(address: String, octet: Int)] = []
+        for batch in addresses.chunked(into: probeBatchSize) {
+            let hits: [(address: String, octet: Int)] = await withTaskGroup(
+                of: (address: String, octet: Int)?.self) { group in
+                for address in batch {
+                    group.addTask {
+                        guard let octet = lastOctet(address) else { return nil }
+                        let open = await portOpens(host: address, port: 22, timeout: timeout)
+                        return open ? (address, octet) : nil
+                    }
+                }
+                var hits: [(address: String, octet: Int)] = []
+                for await value in group {
+                    if let value { hits.append(value) }
+                }
+                return hits
+            }
+            found.append(contentsOf: hits)
+        }
+        return found.sorted { $0.octet < $1.octet }.map { $0.address }
+    }
+
+    /// True when a TCP connection to `host:port` reaches the ready state
+    /// within `timeout`.
+    nonisolated private static func portOpens(host: String, port: UInt16,
+                                              timeout: TimeInterval) async -> Bool {
+        final class Once: @unchecked Sendable {
+            private let lock = NSLock()
+            private var fired = false
+            func fire(_ body: () -> Void) {
+                lock.lock()
+                defer { lock.unlock() }
+                guard !fired else { return }
+                fired = true
+                body()
+            }
+        }
+        let once = Once()
+        return await withCheckedContinuation { continuation in
+            let endpoint = NWEndpoint.Host(host)
+            let connection = NWConnection(host: endpoint,
+                                          port: NWEndpoint.Port(rawValue: port)!,
+                                          using: .tcp)
+            let timer = DispatchWorkItem {
+                once.fire {
+                    connection.cancel()
+                    continuation.resume(returning: false)
+                }
+            }
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    once.fire {
+                        timer.cancel()
+                        connection.cancel()
+                        continuation.resume(returning: true)
+                    }
+                case .failed, .waiting, .cancelled:
+                    once.fire {
+                        timer.cancel()
+                        continuation.resume(returning: false)
+                    }
+                default:
+                    break
+                }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+            connection.start(queue: .global(qos: .userInitiated))
+        }
+    }
+
+    /// Host keys of `host` via `ssh-keyscan`, as raw base64 blobs.
+    nonisolated static func scannedHostKeyBlobs(host: String) async -> Set<String> {
+        let outcome = try? await execute(
+            arguments: ["/usr/bin/ssh-keyscan", "-T", "2", "-t", "ed25519", host],
+            environment: ProcessInfo.processInfo.environment,
+            timeout: 5)
+        guard let outcome, outcome.exitCode == 0 || !outcome.stdout.isEmpty else {
+            return []
+        }
+        return hostKeyBlobs(in: String(decoding: outcome.stdout, as: UTF8.self))
+    }
+
+    /// Base64 key blobs from ssh output lines like `host ssh-ed25519 AAAA…`.
+    nonisolated static func hostKeyBlobs(in text: String) -> Set<String> {
+        var blobs: Set<String> = []
+        for line in text.split(separator: "\n") {
+            let tokens = line.split(separator: " ").map(String.init)
+            guard tokens.count >= 3,
+                  tokens[1].hasPrefix("ssh-") || tokens[1].hasPrefix("ecdsa-")
+                       || tokens[1].hasPrefix("sk-"),
+                  !tokens[2].hasPrefix("#") else { continue }
+            blobs.insert(tokens[2])
+        }
+        return blobs
+    }
+
+    /// Known-hosts entries share the `host keytype blob` layout; hashed host
+    /// names and option prefixes are handled by the same field scan.
+    nonisolated static func knownHostsKeyBlobs(in text: String) -> Set<String> {
+        var blobs: Set<String> = []
+        for line in text.split(separator: "\n") {
+            let tokens = line.split(separator: " ").map(String.init)
+            guard tokens.count >= 3, !tokens[0].hasPrefix("#") else { continue }
+            let typeIndex = tokens.firstIndex(where: { $0.hasPrefix("ssh-")
+                                                     || $0.hasPrefix("ecdsa-")
+                                                     || $0.hasPrefix("sk-") })
+            guard let typeIndex, typeIndex + 1 < tokens.count else { continue }
+            blobs.insert(tokens[typeIndex + 1])
+        }
+        return blobs
+    }
+
+    nonisolated private static func lastOctet(_ address: String) -> Int? {
+        guard let octet = address.split(separator: ".").last,
+              let value = Int(octet) else { return nil }
+        return value
+    }
+
+    /// Resolves the guest's address: the DHCP lease file when it is readable,
+    /// otherwise a probe of the NAT subnet keyed by the managed known-hosts.
+    static func resolveGuestAddress(for state: VMState, keys: SSHKeyMaterial) async throws -> String {
+        if let address = try? leaseIPAddress(for: state) {
+            return address
+        }
+        return try await probeGuestAddress(keys: keys)
+    }
+
     // MARK: - Command execution
 
     /// Executes one command in the guest. Password authentication (optional)
@@ -129,7 +307,7 @@ enum GuestSSH {
         if let host, !host.isEmpty {
             resolvedHost = host
         } else {
-            resolvedHost = try Self.leaseIPAddress(for: state)
+            resolvedHost = try await Self.resolveGuestAddress(for: state, keys: keys)
         }
         let arguments = Self.buildArguments(user: user, host: resolvedHost,
                                             command: command, keys: keys)
@@ -372,5 +550,13 @@ enum GuestSSH {
                 }
             }
         }
+    }
+}
+
+private extension Array {
+    nonisolated func chunked(into size: Int) -> [[Element]] {
+        guard size > 0 else { return [self] }
+        return stride(from: 0, to: count, by: size)
+            .map { Array(self[$0..<Swift.min($0 + size, count)]) }
     }
 }
