@@ -86,12 +86,9 @@ final class MCPService {
         let arguments = params["arguments"]?.objectValue ?? [:]
 
         do {
-            let result = try await run(tool: tool, arguments: arguments)
+            let content = try await run(tool: tool, arguments: arguments)
             return .success(id: request.id, .object([
-                "content": .array([.object([
-                    "type": .string("text"),
-                    "text": .string(result),
-                ])]),
+                "content": .array(content),
                 "isError": .bool(false),
             ]))
         } catch {
@@ -109,19 +106,24 @@ final class MCPService {
 
     // MARK: - Tool execution
 
-    private func run(tool: MCPTool, arguments: [String: JSONValue]) async throws -> String {
+    private func run(tool: MCPTool, arguments: [String: JSONValue]) async throws -> [JSONValue] {
         switch tool {
-        case .listImages: return try runListImages()
-        case .listStates: return try runListStates()
-        case .startVM: return try await runStartVM(arguments)
-        case .stopVM: return try await runStopVM(arguments)
-        case .uploadProject: return try runUploadProject(arguments)
-        case .attachProject: return try runAttachProject(arguments)
-        case .detachProject: return try runDetachProject(arguments)
-        case .listProjects: return try runListProjects()
-        case .sshRun: return try await runSSHRun(arguments)
-        case .sshInfo: return try await runSSHInfo(arguments)
+        case .listImages: return textContent(try runListImages())
+        case .listStates: return textContent(try runListStates())
+        case .startVM: return textContent(try await runStartVM(arguments))
+        case .stopVM: return textContent(try await runStopVM(arguments))
+        case .uploadProject: return textContent(try runUploadProject(arguments))
+        case .attachProject: return textContent(try runAttachProject(arguments))
+        case .detachProject: return textContent(try runDetachProject(arguments))
+        case .listProjects: return textContent(try runListProjects())
+        case .sshRun: return textContent(try await runSSHRun(arguments))
+        case .sshInfo: return textContent(try await runSSHInfo(arguments))
+        case .screenshot: return try await runScreenshot(arguments)
         }
+    }
+
+    private func textContent(_ text: String) -> [JSONValue] {
+        [.object(["type": .string("text"), "text": .string(text)])]
     }
 
     private func runListImages() throws -> String {
@@ -280,6 +282,70 @@ final class MCPService {
         return JSONValue.object(entry).encodedString
     }
 
+    // MARK: - Screenshot
+
+    /// Captures the guest's screen: runs `screencapture -x` in the guest,
+    /// writing into the Exchange share, then reads the PNG back and returns it
+    /// as image content. The capture runs as the guest user by default because
+    /// Screen Recording (TCC) is granted per user session.
+    private func runScreenshot(_ arguments: [String: JSONValue]) async throws -> [JSONValue] {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard vmManager.runState(for: stateID).isActive else {
+            throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
+        }
+        let user = arguments["user"]?.stringValue ?? GuestCredentials.guestUsername
+        let password = arguments["password"]?.stringValue
+        let elevated = arguments["elevated"]?.boolValue ?? false
+        let host = arguments["host"]?.stringValue
+        let timeout = arguments["timeout_seconds"]?.intValue ?? GuestSSH.defaultTimeoutSeconds
+
+        let capturesURL = GuestScreenshot.directoryURL(inExchange: exchange.exchangeURL)
+        try FileManager.default.createDirectory(at: capturesURL, withIntermediateDirectories: true)
+        let fileName = "screenshot-\(UUID().uuidString).png"
+        let hostURL = capturesURL.appendingPathComponent(fileName)
+        let guestPath = ProjectExchange.guestPath(
+            for: "\(GuestScreenshot.directoryName)/\(fileName)")
+
+        let managedPassword = try? library.guestCredentials.password()
+        let keys = try sshKeys.ensureKeyMaterial(password: password ?? managedPassword)
+        let result = try await GuestSSH.runElevatedCommand(state: state,
+                                                     user: user,
+                                                     command: GuestScreenshot.captureCommand(guestPath: guestPath),
+                                                     host: host,
+                                                     password: password,
+                                                     elevated: elevated,
+                                                     managedPassword: managedPassword,
+                                                     timeoutSeconds: timeout,
+                                                     keys: keys)
+        guard result.exitCode == 0 else {
+            let stderr = String(result.stderr.prefix(300))
+            throw LibraryError.io("screencapture exited with code \(result.exitCode)"
+                                  + (stderr.isEmpty ? "" : " — \(stderr)") + ". "
+                                  + GuestScreenshot.tccHint)
+        }
+        let data = (try? Data(contentsOf: hostURL)) ?? Data()
+        guard GuestScreenshot.isPlausiblePNG(data) else {
+            try? FileManager.default.removeItem(at: hostURL)
+            throw LibraryError.io("The guest did not produce a readable PNG at \(guestPath). "
+                                  + GuestScreenshot.tccHint)
+        }
+        return [
+            .object([
+                "type": .string("image"),
+                "mimeType": .string("image/png"),
+                "data": .string(data.base64EncodedString()),
+            ]),
+            .object([
+                "type": .string("text"),
+                "text": .string("PNG, \(data.count) bytes. Host path: \(hostURL.path). "
+                                + "Guest path: \(guestPath)."),
+            ]),
+        ]
+    }
+
     // MARK: - Argument helpers
 
     private func stringArgument(_ value: JSONValue?, _ name: String) throws -> String {
@@ -319,7 +385,7 @@ enum MCPTool {
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
-         .sshRun, .sshInfo]
+         .sshRun, .sshInfo, .screenshot]
     }
 
     case listImages
@@ -332,6 +398,7 @@ enum MCPTool {
     case listProjects
     case sshRun
     case sshInfo
+    case screenshot
 
     var name: String {
         switch self {
@@ -345,6 +412,7 @@ enum MCPTool {
         case .listProjects: return "list_projects"
         case .sshRun: return "ssh_run"
         case .sshInfo: return "ssh_info"
+        case .screenshot: return "screenshot"
         }
     }
 
@@ -370,6 +438,8 @@ enum MCPTool {
             return "Run a shell command inside a running VM state's guest over SSH and get its exit code plus stdout/stderr. Commands run as root by default (passwordless sudo, self-installed on first use); set elevated=false to run as the user. Authenticates with the app's managed key or managed password; the guest's IP is resolved automatically; pass host to override."
         case .sshInfo:
             return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
+        case .screenshot:
+            return "Capture a screenshot of a running VM state's guest desktop. Runs screencapture in the guest, writing into the Exchange share, and returns the PNG as image content plus its host and guest paths. The capture runs as the guest user's session by default (Screen Recording permission is per user session); set elevated=true to try the root context instead."
         }
     }
 
@@ -413,6 +483,17 @@ enum MCPTool {
             required = [.string("state_id"), .string("command")]
         case .sshInfo:
             properties["state_id"] = .object(["type": .string("string")])
+            required = [.string("state_id")]
+        case .screenshot:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["user"] = .object(["type": .string("string")])
+            properties["elevated"] = .object(["type": .string("boolean"),
+                                               "description": .string("Run screencapture as root via sudo (default false; the guest user's session is what Screen Recording permission is granted to).")])
+            properties["password"] = .object(["type": .string("string"),
+                                               "description": .string("SSH password override; the app's managed guest password is used when omitted.")])
+            properties["host"] = .object(["type": .string("string"),
+                                           "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
+            properties["timeout_seconds"] = .object(["type": .string("number")])
             required = [.string("state_id")]
         }
 
