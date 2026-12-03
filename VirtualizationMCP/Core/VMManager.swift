@@ -8,6 +8,18 @@ import Virtualization
 @MainActor
 final class VMManager: ObservableObject {
     static let maximumRunningVMs = 2
+    static let defaultStopTimeout: TimeInterval = 30
+
+    /// How a `stop(stateID:)` completed.
+    enum VMStopOutcome: Equatable {
+        /// The guest shut itself down after being asked over SSH.
+        case guestShutdown
+        /// The guest did not finish in time; the VM was destructively stopped.
+        case forced
+        /// SSH was unavailable, so only a plain stop request could be sent;
+        /// the guest may show its shutdown confirmation dialog.
+        case stopRequested
+    }
 
     private let library: LibraryStore
     @Published private(set) var controllers: [UUID: VMController] = [:]
@@ -81,6 +93,70 @@ final class VMManager: ObservableObject {
     func prepareForTermination() {
         for controller in controllers.values where controller.runState.isActive {
             try? controller.requestStop()
+        }
+    }
+
+    /// Stops a state's VM without triggering the guest's shutdown
+    /// confirmation dialog: asks the guest over SSH to shut down now
+    /// (`sudo shutdown -h now`), waits for it to finish, and falls back to the
+    /// destructive host-side stop when it does not finish within `timeout`.
+    /// When SSH is unavailable (paused or unprovisioned guests) only a plain
+    /// stop request can be sent, which may prompt inside the guest.
+    func stop(stateID: UUID, timeout: TimeInterval = 30) async throws -> VMStopOutcome {
+        guard let controller = controllers[stateID] else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard controller.runState.isActive else {
+            throw LibraryError.stateBusy(stateID, reason: "VM is not running")
+        }
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        if controller.runState == .running, await askGuestToShutDown(state: state) {
+            let deadline = Date().addingTimeInterval(timeout)
+            while runState(for: stateID).isActive {
+                guard Date() < deadline else {
+                    if runState(for: stateID).isActive {
+                        try await controller.forceStop()
+                        return .forced
+                    }
+                    return .guestShutdown
+                }
+                try await Task.sleep(nanoseconds: 200_000_000)
+            }
+            return .guestShutdown
+        }
+        try controller.requestStop()
+        return .stopRequested
+    }
+
+    /// Runs the guest-side shutdown command. True when the guest accepted it;
+    /// a clean shutdown cuts the SSH connection mid-session, so exit 255 is a
+    /// normal result, while any other nonzero exit means the command did not
+    /// run.
+    private func askGuestToShutDown(state: VMState) async -> Bool {
+        let managedPassword = try? library.guestCredentials.password()
+        let keys: SSHKeyMaterial
+        do {
+            keys = try SSHKeyStore(baseDirectory: library.baseDirectory)
+                .ensureKeyMaterial(password: managedPassword)
+        } catch {
+            return false
+        }
+        do {
+            let result = try await GuestSSH.runElevatedCommand(
+                state: state,
+                user: GuestCredentials.guestUsername,
+                command: "/sbin/shutdown -h now",
+                host: nil,
+                password: nil,
+                elevated: true,
+                managedPassword: managedPassword,
+                timeoutSeconds: 15,
+                keys: keys)
+            return result.exitCode == 0 || result.exitCode == 255
+        } catch {
+            return false
         }
     }
 
