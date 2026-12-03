@@ -170,8 +170,15 @@ final class MCPService {
         if arguments["save"]?.boolValue == true {
             try await vmManager.saveMachineState(stateID: stateID)
         }
-        try vmManager.requestStop(stateID: stateID)
-        return "Guest shutdown requested for \(stateID.uuidString)."
+        switch try await vmManager.stop(stateID: stateID) {
+        case .guestShutdown:
+            return "VM state \(stateID.uuidString) shut down cleanly."
+        case .forced:
+            return "VM state \(stateID.uuidString) did not shut down in time and was force-stopped."
+        case .stopRequested:
+            return "SSH was unavailable for state \(stateID.uuidString); a plain guest shutdown "
+                   + "was requested, which may require confirmation inside the guest."
+        }
     }
 
     private func runUploadProject(_ arguments: [String: JSONValue]) throws -> String {
@@ -425,7 +432,11 @@ enum MCPTool {
         case .startVM:
             return "Start a VM state. Optionally claim its single agentic session lease with session_id."
         case .stopVM:
-            return "Gracefully stop a VM state. Set save=true to save the machine state first."
+            return "Stop a VM state without the guest's shutdown confirmation dialog: the guest "
+                   + "is asked over SSH to shut down now, with a destructive force stop as "
+                   + "fallback when it does not finish. Guests without SSH access get a plain "
+                   + "stop request, which may prompt for confirmation inside the guest. Set "
+                   + "save=true to save the machine state first."
         case .uploadProject:
             return "Upload the exact state of a project as a base64-encoded tar (optionally gzipped) archive; it is materialized into the shared Exchange directory visible to VMs."
         case .attachProject:

@@ -98,7 +98,7 @@ struct MenuBarContentView: View {
                 Menu("Stop") {
                     Button("Stop") {
                         run {
-                            try vmManager.requestStop(stateID: state.id)
+                            _ = try await vmManager.stop(stateID: state.id)
                         }
                     }
                     Button("Force Stop", role: .destructive) {
