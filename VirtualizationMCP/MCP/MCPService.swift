@@ -151,7 +151,7 @@ final class MCPService {
                 "has_saved_state": .bool(state.savedStateFileName != nil),
                 "active_session": state.activeSessionID.map { .string($0) } ?? .null,
                 "running": .bool(vmManager.runState(for: state.id).isActive),
-                "guest_mount_hint": .string("Exchange share appears in the guest under /Volumes/vmex"),
+                "guest_mount_hint": .string("Exchange share appears in the guest under /Volumes/vmex/Exchange"),
             ])
         }
         return JSONValue.array(states).encodedString

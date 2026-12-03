@@ -36,6 +36,12 @@ enum VMConfigurationError: LocalizedError {
 @MainActor
 enum VMConfigurationBuilder {
 
+    /// The virtiofs tag and named-share key used for the stable Exchange
+    /// directory mounted into every VM. The guest sees the Exchange root at
+    /// `/Volumes/<tag>/<name>` (e.g. `/Volumes/vmex/Exchange`).
+    static let exchangeShareTag = "vmex"
+    static let exchangeShareName = "Exchange"
+
     static func build(image: VMImage,
                       state: VMState,
                       store: LibraryStore) async throws -> VZVirtualMachineConfiguration {
@@ -249,9 +255,9 @@ enum VMConfigurationBuilder {
     /// VM; projects attach/detach by symlink inside it, without restarts.
     private static func makeDirectorySharingDevice(exchangeURL: URL) -> VZVirtioFileSystemDeviceConfiguration {
         let share = VZMultipleDirectoryShare(directories: [
-            "Exchange": VZSharedDirectory(url: exchangeURL, readOnly: false),
+            exchangeShareName: VZSharedDirectory(url: exchangeURL, readOnly: false),
         ])
-        let configuration = VZVirtioFileSystemDeviceConfiguration(tag: "vmex")
+        let configuration = VZVirtioFileSystemDeviceConfiguration(tag: exchangeShareTag)
         configuration.share = share
         return configuration
     }

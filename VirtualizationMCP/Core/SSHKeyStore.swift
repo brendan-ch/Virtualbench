@@ -14,7 +14,7 @@ struct SSHKeyMaterial {
 /// Manages the app's ed25519 keypair under `<base>/SSH`. The key is created
 /// once with `ssh-keygen` and its public half is mirrored into the Exchange
 /// share (`Exchange/SSH/id_ed25519.pub`) so guests can install it from
-/// `/Volumes/vmex/SSH/id_ed25519.pub` during bootstrap.
+/// `/Volumes/vmex/Exchange/SSH/id_ed25519.pub` during bootstrap.
 @MainActor
 final class SSHKeyStore {
     static let keyName = "id_ed25519"

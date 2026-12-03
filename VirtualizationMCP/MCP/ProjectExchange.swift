@@ -16,9 +16,11 @@ final class ProjectExchange {
     var uploadsURL: URL { exchangeURL.appendingPathComponent("Uploads", isDirectory: true) }
     var projectsURL: URL { exchangeURL.appendingPathComponent("Projects", isDirectory: true) }
 
-    /// The path a guest sees after mounting the virtiofs share tagged "vmex".
+    /// The path a guest sees after mounting the virtiofs share: the tag is a
+    /// mount point under /Volumes and the named share becomes a subdirectory.
     static func guestPath(for relativePath: String) -> String {
-        "/Volumes/vmex/" + relativePath
+        "/Volumes/\(VMConfigurationBuilder.exchangeShareTag)"
+            + "/\(VMConfigurationBuilder.exchangeShareName)/" + relativePath
     }
 
     // MARK: - Upload
