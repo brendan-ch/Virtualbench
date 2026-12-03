@@ -85,6 +85,7 @@ struct CreateImageFromRestoreSheet: View {
                 .appendingPathComponent("preview-restore-\(UUID().uuidString)")))
 }
 
+#if DEBUG
 #Preview("Create Image From Restore – Installing") {
     let store = LibraryStore(
         baseDirectory: URL(fileURLWithPath: NSTemporaryDirectory())
@@ -97,3 +98,4 @@ struct CreateImageFromRestoreSheet: View {
         restoreImageURL: URL(fileURLWithPath: "/Users/demo/Downloads/InstallmacOS.ipsw"))
         .environmentObject(store)
 }
+#endif

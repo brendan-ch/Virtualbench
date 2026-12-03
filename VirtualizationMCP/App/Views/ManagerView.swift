@@ -28,6 +28,7 @@ struct ManagerView: View {
         .frame(width: 780, height: 560)
 }
 
+#if DEBUG
 #Preview("Manager – Downloading") {
     let store = previewLibrary()
     store.setActiveInstallForPreview(LibraryStore.InstallStatus(
@@ -37,6 +38,7 @@ struct ManagerView: View {
         .environmentObject(store)
         .frame(width: 780, height: 560)
 }
+#endif
 
 #Preview("Manager – Empty") {
     ManagerView()
