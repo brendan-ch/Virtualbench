@@ -21,6 +21,8 @@ piece. Do not redesign the SSH logic — reuse it.
 | `10ffff3` | Lease-free guest IP resolution: probe `192.168.64.2–254:22` (NWConnection, batches of 64, 0.4 s timeout) + attribute candidate by matching its `ssh-keyscan` host-key blob against the managed `known_hosts`; lone reachable candidate wins. Entry point `GuestSSH.resolveGuestAddress(for:keys:)` |
 | `5ef962f` | Password auth via an `/usr/bin/expect` driver (`GuestSSH.executeWithPassword`) — needed because the sandbox blocks `exec` of the askpass script |
 | `68b38bf` | Strips `SSH_ASKPASS*` from the child environment so the pty prompt reaches expect |
+| `1d4be8c` | Passes the managed password to the first SSH attempt (verified end to end on the unsandboxed build); expect driver now tolerates a missing `VMCP_PASSWORD` and propagates the real exit status (`lindex $result 3`) |
+| `fdccbba` | `attachProject` creates **relative** symlinks for uploaded projects — virtiofs presents symlinks raw to the guest, so absolute host paths are broken links; uploads now resolve in the guest |
 
 Key files:
 
@@ -118,7 +120,7 @@ key/password auth, subnet probe. That is the reference behavior.
       `xcodebuild build -project VirtualizationMCP.xcodeproj -target
       VirtualizationMCPTests -configuration Debug -sdk macosx -quiet` then
       `xcrun xctest build/Debug/VirtualizationMCPTests.xctest`
-      (65 tests today; add pure-logic tests for any new parsing/wiring).
+      (73 tests today; add pure-logic tests for any new parsing/wiring).
 - [ ] A **sandboxed Release archive** builds
       (`xcodebuild archive -scheme VirtualizationMCP -configuration Release
       -destination "generic/platform=macOS"`, default signing, team
@@ -139,12 +141,13 @@ key/password auth, subnet probe. That is the reference behavior.
 - The Exchange virtiofs share does not automount on macOS 27.2 guests with a
   custom tag; Apple's `VZVirtioFileSystemDeviceConfiguration
   .macOSGuestAutomountTag` is the documented automount hook (would change the
-  guest-visible path — coordinate with `exchangeShareTag`).
-- `GuestSSH.passwordExpectScript` exits with `lindex $result 2` (the
-  os-error flag) instead of the process status; with a working pty this
-  should be `[lindex $result 3]`. Only matters for expect-path exit codes.
+  guest-visible path — coordinate with `exchangeShareTag`). Until then, mount
+  manually in the guest: `sudo mkdir -p /Volumes/vmex && sudo mount_virtiofs
+  vmex /Volumes/vmex`.
 - Guest authorized_keys was never installed (no code installs it); key auth
   therefore falls back to the managed password. If you want key auth to
   actually work, the follow-up is a guest-side first-boot key install
   (image-level bootstrap), documented as the long-term plan in the docs gap
   analysis from 2026-12-02.
+- Cosmetic: in password mode, ssh output through expect includes the
+  `spawn /bin/sh ...` line and the password prompt echo in stdout.
