@@ -1,27 +1,18 @@
+import Combine
 import SwiftUI
 
 struct EditStateSheet: View {
-    @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
-    @State private var cpuCount: Int
-    @State private var memoryGiB: Double
-    @State private var notes: String
-    @State private var errorMessage: String?
-    let stateID: UUID
-    let hasSavedState: Bool
+    @StateObject private var model: ViewModel
 
-    init(state: VMStateEntity) {
-        self.stateID = state.id
-        self.hasSavedState = state.savedStateFileName != nil
-        _cpuCount = State(initialValue: state.cpuCount)
-        _memoryGiB = State(initialValue: Double(state.memorySizeBytes) / 1_073_741_824)
-        _notes = State(initialValue: state.notes)
+    init(state: VMStateEntity, library: LibraryStore) {
+        _model = StateObject(wrappedValue: ViewModel(state: state, library: library))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit VM State").font(.headline)
-            if hasSavedState {
+            if model.hasSavedState {
                 Label("Editing will discard the saved machine state.",
                       systemImage: "exclamationmark.triangle")
                     .font(.caption)
@@ -29,33 +20,23 @@ struct EditStateSheet: View {
             }
             HStack {
                 Text("vCPUs")
-                TextField("vCPUs", value: $cpuCount, format: .number.grouping(.never))
+                TextField("vCPUs", value: $model.cpuCount, format: .number.grouping(.never))
                     .frame(width: 80)
                 Text("Memory (GiB)")
-                TextField("GiB", value: $memoryGiB, format: .number)
+                TextField("GiB", value: $model.memoryGiB, format: .number)
                     .frame(width: 80)
             }
-            TextField("Notes", text: $notes)
-            ExtraDisksEditor(stateID: stateID)
+            TextField("Notes", text: $model.notes)
+            ExtraDisksEditor(model: model)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                 Button("Save") {
-                    do {
-                        try library.configureState(
-                            stateID,
-                            cpuCount: min(max(1, cpuCount), 64),
-                            memorySizeBytes: CreateStateSheet.memoryBytes(fromGiB: memoryGiB),
-                            extraDisks: library.state(withID: stateID)?.extraDisks ?? [])
-                        try library.updateState(stateID, notes: notes)
-                        dismiss()
-                    } catch {
-                        errorMessage = error.localizedDescription
-                    }
+                    if model.save() { dismiss() }
                 }
                 .keyboardShortcut(.defaultAction)
             }
-            if let errorMessage {
+            if let errorMessage = model.saveErrorMessage {
                 Text(errorMessage).font(.caption).foregroundStyle(.red)
             }
         }
@@ -64,29 +45,86 @@ struct EditStateSheet: View {
     }
 }
 
-#Preview("Edit State Sheet") {
-    let store = previewLibrary()
-    return EditStateSheet(state: store.library.states[0])
-        .environmentObject(store)
+extension EditStateSheet {
+    @MainActor
+    final class ViewModel: ObservableObject {
+        @Published var cpuCount: Int
+        @Published var memoryGiB: Double
+        @Published var notes: String
+        @Published var newDiskGiB = 32.0
+        @Published private(set) var disks: [ExtraDiskEntity]
+        @Published private(set) var saveErrorMessage: String?
+        @Published private(set) var diskErrorMessage: String?
+
+        let hasSavedState: Bool
+        private let stateID: UUID
+        private let library: LibraryStore
+
+        init(state: VMStateEntity, library: LibraryStore) {
+            stateID = state.id
+            self.library = library
+            hasSavedState = state.savedStateFileName != nil
+            cpuCount = state.cpuCount
+            memoryGiB = Double(state.memorySizeBytes) / 1_073_741_824
+            notes = state.notes
+            disks = state.extraDisks
+        }
+
+        func save() -> Bool {
+            do {
+                try library.configureState(
+                    stateID,
+                    cpuCount: min(max(1, cpuCount), 64),
+                    memorySizeBytes: CreateStateSheet.ViewModel.memoryBytes(fromGiB: memoryGiB),
+                    extraDisks: library.state(withID: stateID)?.extraDisks ?? [])
+                try library.updateState(stateID, notes: notes)
+                return true
+            } catch {
+                saveErrorMessage = error.localizedDescription
+                return false
+            }
+        }
+
+        /// Clamped conversion so a typed extreme value can never trap on
+        /// `Int64(Double)` overflow.
+        static func diskBytes(fromGiB giB: Double) -> Int64 {
+            Int64(min(max(0.1, giB), 2048) * 1_073_741_824)
+        }
+
+        func addDisk() {
+            do {
+                _ = try library.addExtraDisk(stateID, sizeBytes: Self.diskBytes(fromGiB: newDiskGiB))
+                disks = library.state(withID: stateID)?.extraDisks ?? []
+            } catch {
+                diskErrorMessage = error.localizedDescription
+            }
+        }
+
+        func removeDisk(_ diskID: UUID) {
+            do {
+                try library.removeExtraDisk(stateID, diskID: diskID)
+                disks = library.state(withID: stateID)?.extraDisks ?? []
+            } catch {
+                diskErrorMessage = error.localizedDescription
+            }
+        }
+    }
 }
 
 private struct ExtraDisksEditor: View {
-    @EnvironmentObject private var library: LibraryStore
-    let stateID: UUID
-    @State private var newDiskGiB = 32.0
-    @State private var errorMessage: String?
+    @ObservedObject var model: EditStateSheet.ViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Extra disks").font(.subheadline.weight(.medium))
-            ForEach(library.state(withID: stateID)?.extraDisks ?? []) { disk in
+            ForEach(model.disks) { disk in
                 HStack {
                     Image(systemName: "internaldrive")
-                    Text("\(String(format: "%.1f GiB", Double(disk.sizeBytes) / 1_073_741_824))")
+                    Text(String(format: "%.1f GiB", Double(disk.sizeBytes) / 1_073_741_824))
                         .font(.caption)
                     Spacer()
                     Button {
-                        run { try library.removeExtraDisk(stateID, diskID: disk.id) }
+                        model.removeDisk(disk.id)
                     } label: {
                         Image(systemName: "minus.circle")
                     }
@@ -94,27 +132,20 @@ private struct ExtraDisksEditor: View {
                 }
             }
             HStack {
-                TextField("GiB", value: $newDiskGiB, format: .number)
+                TextField("GiB", value: $model.newDiskGiB, format: .number)
                     .frame(width: 80)
                 Button("Add Disk") {
-                    run {
-                        _ = try library.addExtraDisk(
-                            stateID,
-                            sizeBytes: Int64(max(0.1, newDiskGiB) * 1_073_741_824))
-                    }
+                    model.addDisk()
                 }
             }
-            if let errorMessage {
+            if let errorMessage = model.diskErrorMessage {
                 Text(errorMessage).font(.caption).foregroundStyle(.red)
             }
         }
     }
+}
 
-    private func run(_ body: () throws -> Void) {
-        do {
-            try body()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
+#Preview("Edit State Sheet") {
+    let store = previewLibrary()
+    return EditStateSheet(state: store.library.states[0], library: store)
 }

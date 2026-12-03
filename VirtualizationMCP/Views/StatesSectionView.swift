@@ -44,10 +44,10 @@ struct StatesSectionView: View {
             }
         }
         .sheet(item: $createTarget) { image in
-            CreateStateSheet(image: image)
+            CreateStateSheet(image: image, library: library)
         }
         .sheet(item: $editTarget) { state in
-            EditStateSheet(state: state)
+            EditStateSheet(state: state, library: library)
         }
         .alert("Rename State", isPresented: Binding(
             get: { renameTarget != nil },
