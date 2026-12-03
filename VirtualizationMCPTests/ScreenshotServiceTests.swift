@@ -33,7 +33,7 @@ final class ScreenshotCaptureTests: XCTestCase {
 
 @MainActor
 final class ScreenshotServiceTests: XCTestCase {
-    private func makeService() throws -> (MCPService, LibraryStore, VMState) {
+    private func makeService() throws -> (MCPService, LibraryStore, VMStateEntity) {
         let base = FileManager.default.temporaryDirectory
             .appendingPathComponent("vmcp-shot-\(UUID().uuidString)", isDirectory: true)
         let store = LibraryStore(baseDirectory: base)

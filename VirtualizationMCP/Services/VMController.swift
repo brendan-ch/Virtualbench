@@ -48,7 +48,7 @@ final class VMController: NSObject {
 
     /// Boots the state's VM. If a saved machine state exists it is restored
     /// (falling back to a fresh boot if restore fails, per Apple's sample).
-    func start(image: VMImage, state: VMState) async throws {
+    func start(image: VMImageEntity, state: VMStateEntity) async throws {
         guard !runState.isActive else {
             throw LibraryError.stateBusy(state.id, reason: "VM is already running or transitioning")
         }
@@ -83,7 +83,7 @@ final class VMController: NSObject {
     /// Boots the state's VM fresh. Fresh installs from macOS 27+ images are
     /// provisioned at first boot with the app-managed agent account: Remote
     /// Login enabled, automatic login, so agents need no in-guest setup.
-    private func boot(machine: VZVirtualMachine, image: VMImage) async throws {
+    private func boot(machine: VZVirtualMachine, image: VMImageEntity) async throws {
         let startOptions = VZMacOSVirtualMachineStartOptions()
         do {
             if let store,
@@ -111,7 +111,7 @@ final class VMController: NSObject {
         }
     }
 
-    private func restore(machine: VZVirtualMachine, state: VMState, image: VMImage) async throws {
+    private func restore(machine: VZVirtualMachine, state: VMStateEntity, image: VMImageEntity) async throws {
         guard let store else { return }
         let savedURL = store.stateDirectory(state.id)
             .appendingPathComponent(state.savedStateFileName ?? "saved.vzvmsave")

@@ -7,10 +7,10 @@ struct ImagesSectionView: View {
     @State private var restoreImporterShown = false
     @State private var restoreImageURL: URL?
     @State private var downloadTask: Task<Void, Never>?
-    @State private var renameTarget: VMImage?
+    @State private var renameTarget: VMImageEntity?
     @State private var renameText = ""
-    @State private var deleteTarget: VMImage?
-    @State private var notesTarget: VMImage?
+    @State private var deleteTarget: VMImageEntity?
+    @State private var notesTarget: VMImageEntity?
     @State private var notesText = ""
     @State private var errorMessage: String?
 
@@ -175,7 +175,7 @@ private struct RestoreImageBox: Identifiable {
 
 private struct ImageRow: View {
     @EnvironmentObject private var library: LibraryStore
-    let image: VMImage
+    let image: VMImageEntity
     let stateCount: Int
     let onRename: () -> Void
     let onNotes: () -> Void

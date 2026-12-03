@@ -134,7 +134,7 @@ final class VMManager: ObservableObject {
     /// a clean shutdown cuts the SSH connection mid-session, so exit 255 is a
     /// normal result, while any other nonzero exit means the command did not
     /// run.
-    private func askGuestToShutDown(state: VMState) async -> Bool {
+    private func askGuestToShutDown(state: VMStateEntity) async -> Bool {
         let managedPassword = try? library.guestCredentials.password()
         let keys: SSHKeyMaterial
         do {

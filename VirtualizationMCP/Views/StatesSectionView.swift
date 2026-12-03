@@ -2,12 +2,12 @@ import SwiftUI
 
 struct StatesSectionView: View {
     @EnvironmentObject private var library: LibraryStore
-    @State private var createTarget: VMImage?
-    @State private var editTarget: VMState?
-    @State private var renameTarget: VMState?
+    @State private var createTarget: VMImageEntity?
+    @State private var editTarget: VMStateEntity?
+    @State private var renameTarget: VMStateEntity?
     @State private var renameText = ""
-    @State private var deleteTarget: VMState?
-    @State private var resetTarget: VMState?
+    @State private var deleteTarget: VMStateEntity?
+    @State private var resetTarget: VMStateEntity?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -100,7 +100,7 @@ struct StatesSectionView: View {
 private struct StateRow: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.openWindow) private var openWindow
-    let state: VMState
+    let state: VMStateEntity
     let imageName: String
     let onEdit: () -> Void
     let onRename: () -> Void

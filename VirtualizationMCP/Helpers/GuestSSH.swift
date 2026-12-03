@@ -54,7 +54,7 @@ enum GuestSSH {
 
     /// Reads the system DHCP lease file and returns the freshest lease for
     /// the state's MAC address. Throws when no lease exists yet.
-    static func leaseIPAddress(for state: VMState) throws -> String {
+    static func leaseIPAddress(for state: VMStateEntity) throws -> String {
         let mac = VMConfigurationBuilder.guestMACAddressString(for: state)
         let text: String
         do {
@@ -282,7 +282,7 @@ enum GuestSSH {
 
     /// Resolves the guest's address: the DHCP lease file when it is readable,
     /// otherwise a probe of the NAT subnet keyed by the managed known-hosts.
-    static func resolveGuestAddress(for state: VMState, keys: SSHKeyMaterial) async throws -> String {
+    static func resolveGuestAddress(for state: VMStateEntity, keys: SSHKeyMaterial) async throws -> String {
         if let address = try? leaseIPAddress(for: state) {
             return address
         }
@@ -297,7 +297,7 @@ enum GuestSSH {
     /// Sandbox cannot exec the askpass helper script, but system binaries are
     /// executable and the generated scripts are only read. The password is
     /// read from `VMCP_PASSWORD` so it never appears in argv.
-    static func runCommand(state: VMState,
+    static func runCommand(state: VMStateEntity,
                     user: String,
                     command: String,
                     host: String?,
@@ -344,7 +344,7 @@ enum GuestSSH {
     /// stdin — never a TTY or GUI prompt — and installs the drop-in for every
     /// later call. Authentication itself falls back from the managed key to
     /// the managed password through the expect driver.
-    static func runElevatedCommand(state: VMState,
+    static func runElevatedCommand(state: VMStateEntity,
                             user: String,
                             command: String,
                             host: String?,

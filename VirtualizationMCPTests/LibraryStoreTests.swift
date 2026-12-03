@@ -19,7 +19,7 @@ class LibraryStoreTestCase: XCTestCase {
     }
 
     /// Creates a fake source disk file and imports it as an image.
-    func makeImage(name: String = "Test Image") throws -> VMImage {
+    func makeImage(name: String = "Test Image") throws -> VMImageEntity {
         let source = baseDirectory.appendingPathComponent("source-\(UUID().uuidString).img")
         try LibraryStore.createRawDiskImage(at: source, sizeBytes: 64 * 1_048_576)
         return try store.createImage(name: name, diskSourceURL: source)
@@ -75,11 +75,11 @@ final class ImageCRUDTests: LibraryStoreTestCase {
         XCTAssertThrowsError(try store.deleteImage(UUID()))
     }
 
-    private func libraryContains(_ image: VMImage) -> Bool {
+    private func libraryContains(_ image: VMImageEntity) -> Bool {
         store.image(withID: image.id) != nil
     }
 
-    private func sourceDiskRemovedAfterImport(_ image: VMImage) -> Bool {
+    private func sourceDiskRemovedAfterImport(_ image: VMImageEntity) -> Bool {
         // The import moves the file, so the original name is gone.
         !FileManager.default.fileExists(
             atPath: baseDirectory.appendingPathComponent(image.diskFileName).path)
@@ -175,7 +175,7 @@ final class StateCRUDTests: LibraryStoreTestCase {
         store.isStateRunning = { _ in false }
     }
 
-    private func makeState(name: String = "agent") throws -> VMState {
+    private func makeState(name: String = "agent") throws -> VMStateEntity {
         let image = try makeImage()
         return try store.createState(fromImage: image.id, name: name,
                                      cpuCount: 4, memorySizeBytes: 4_294_967_296)

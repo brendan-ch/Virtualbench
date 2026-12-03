@@ -59,7 +59,7 @@ struct MenuBarContentView: View {
         }
     }
 
-    private func stateSection(_ state: VMState) -> some View {
+    private func stateSection(_ state: VMStateEntity) -> some View {
         let runState = vmManager.runState(for: state.id)
         let imageName = library.image(withID: state.imageID)?.name ?? "unknown image"
         return VStack(alignment: .leading, spacing: 4) {
@@ -69,7 +69,7 @@ struct MenuBarContentView: View {
         .padding(.vertical, 3)
     }
 
-    private func infoRow(_ state: VMState, imageName: String, runState: VMRunState) -> some View {
+    private func infoRow(_ state: VMStateEntity, imageName: String, runState: VMRunState) -> some View {
         HStack(spacing: 6) {
             Image(systemName: statusSymbol(runState))
                 .foregroundStyle(statusColor(runState))
@@ -83,7 +83,7 @@ struct MenuBarContentView: View {
         }
     }
 
-    private func buttonRow(_ state: VMState, runState: VMRunState) -> some View {
+    private func buttonRow(_ state: VMStateEntity, runState: VMRunState) -> some View {
         HStack(spacing: 6) {
             if runState.isActive {
                 Button("Display") {
@@ -153,7 +153,7 @@ struct MenuBarContentView: View {
         return "MCP Server stopped"
     }
 
-    private func subtitle(_ state: VMState, imageName: String, runState: VMRunState) -> String {
+    private func subtitle(_ state: VMStateEntity, imageName: String, runState: VMRunState) -> String {
         var parts = [imageName, "\(state.cpuCount) vCPU"]
         switch runState {
         case .idle: break

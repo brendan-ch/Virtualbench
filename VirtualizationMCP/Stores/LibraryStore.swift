@@ -15,7 +15,7 @@ final class LibraryStore: ObservableObject {
     let baseDirectory: URL
     let guestCredentials: GuestCredentials
 
-    @Published private(set) var library: Library {
+    @Published private(set) var library: LibraryEntity {
         didSet { persist() }
     }
 
@@ -77,7 +77,7 @@ final class LibraryStore: ObservableObject {
                 try? FileManager.default.moveItem(at: libraryURL, to: backup)
                 NSLog("VirtualizationMCP: corrupt library.json moved to \(backup.lastPathComponent)")
             }
-            loaded = Library()
+            loaded = LibraryEntity()
         }
         library = loaded!
         for index in library.states.indices where library.states[index].activeSessionID != nil {
@@ -123,7 +123,7 @@ final class LibraryStore: ObservableObject {
     func createImageFromRestoreImage(name: String,
                                      notes: String = "",
                                      restoreImageURL: URL,
-                                     diskSizeBytes: Int64) async throws -> VMImage {
+                                     diskSizeBytes: Int64) async throws -> VMImageEntity {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { throw LibraryError.invalidName }
         guard activeInstall == nil else {
@@ -133,7 +133,7 @@ final class LibraryStore: ObservableObject {
         activeInstall = InstallStatus(imageID: nil, imageName: cleanName,
                                       fractionCompleted: 0,
                                       stage: "Loading restore image…")
-        var createdImage: VMImage?
+        var createdImage: VMImageEntity?
         do {
             let restoreImage = try await withCheckedThrowingContinuation {
                 (continuation: CheckedContinuation<VZMacOSRestoreImage, Error>) in
@@ -151,7 +151,7 @@ final class LibraryStore: ObservableObject {
             let version = restoreImage.operatingSystemVersion
             let versionString = "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
 
-            let image = VMImage(name: cleanName,
+            let image = VMImageEntity(name: cleanName,
                                 notes: notes,
                                 diskFileName: "disk.img",
                                 hardwareModelData: hardwareModel.dataRepresentation,
@@ -365,7 +365,7 @@ final class LibraryStore: ObservableObject {
 
     /// Creates a VM image by importing an existing disk image file. The file is
     /// moved into the library (instant on the same volume).
-    func createImage(name: String, notes: String = "", diskSourceURL: URL) throws -> VMImage {
+    func createImage(name: String, notes: String = "", diskSourceURL: URL) throws -> VMImageEntity {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { throw LibraryError.invalidName }
 
@@ -375,7 +375,7 @@ final class LibraryStore: ObservableObject {
             throw LibraryError.io("Disk image not found at \(diskSourceURL.path).")
         }
 
-        let image = VMImage(name: cleanName, notes: notes,
+        let image = VMImageEntity(name: cleanName, notes: notes,
                             diskFileName: diskSourceURL.lastPathComponent)
         let directory = imageDirectory(image.id)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -435,7 +435,7 @@ final class LibraryStore: ObservableObject {
                      name: String,
                      notes: String = "",
                      cpuCount: Int,
-                     memorySizeBytes: UInt64) throws -> VMState {
+                     memorySizeBytes: UInt64) throws -> VMStateEntity {
         let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanName.isEmpty else { throw LibraryError.invalidName }
         guard library.images.contains(where: { $0.id == imageID }) else {
@@ -446,7 +446,7 @@ final class LibraryStore: ObservableObject {
         }
 
         let identifier = VZMacMachineIdentifier()
-        let state = VMState(name: cleanName,
+        let state = VMStateEntity(name: cleanName,
                             notes: notes,
                             imageID: imageID,
                             cpuCount: cpuCount,
@@ -488,7 +488,7 @@ final class LibraryStore: ObservableObject {
     func configureState(_ stateID: UUID,
                         cpuCount: Int,
                         memorySizeBytes: UInt64,
-                        extraDisks: [ExtraDisk]) throws {
+                        extraDisks: [ExtraDiskEntity]) throws {
         guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
             throw LibraryError.stateNotFound(stateID)
         }
@@ -504,7 +504,7 @@ final class LibraryStore: ObservableObject {
 
     /// Adds an extra disk to a state's storage allocation and creates its file
     /// (RAW format, sized via truncate).
-    func addExtraDisk(_ stateID: UUID, sizeBytes: Int64, readOnly: Bool = false) throws -> ExtraDisk {
+    func addExtraDisk(_ stateID: UUID, sizeBytes: Int64, readOnly: Bool = false) throws -> ExtraDiskEntity {
         guard sizeBytes > 0 else {
             throw LibraryError.io("Disk size must be positive.")
         }
@@ -514,7 +514,7 @@ final class LibraryStore: ObservableObject {
         guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
 
         let diskID = UUID()
-        let disk = ExtraDisk(id: diskID,
+        let disk = ExtraDiskEntity(id: diskID,
                              fileName: "ExtraDisk-\(diskID.uuidString).img",
                              sizeBytes: sizeBytes, readOnly: readOnly)
         let url = stateDirectory(stateID).appendingPathComponent(disk.fileName)
@@ -608,21 +608,21 @@ final class LibraryStore: ObservableObject {
 
     // MARK: - Lookup
 
-    func image(withID id: UUID) -> VMImage? {
+    func image(withID id: UUID) -> VMImageEntity? {
         library.images.first { $0.id == id }
     }
 
-    func state(withID id: UUID) -> VMState? {
+    func state(withID id: UUID) -> VMStateEntity? {
         library.states.first { $0.id == id }
     }
 
-    func states(referencing imageID: UUID) -> [VMState] {
+    func states(referencing imageID: UUID) -> [VMStateEntity] {
         library.states.filter { $0.imageID == imageID }
     }
 
     // MARK: - Persistence
 
-    private func writeImageMetadata(_ image: VMImage) {
+    private func writeImageMetadata(_ image: VMImageEntity) {
         let url = imageDirectory(image.id).appendingPathComponent("image.json")
         do {
             let data = try Self.encoder.encode(image)
@@ -655,10 +655,10 @@ final class LibraryStore: ObservableObject {
         try data.write(to: url, options: .atomic)
     }
 
-    private static func loadLibrary(from baseDirectory: URL) throws -> Library {
+    private static func loadLibrary(from baseDirectory: URL) throws -> LibraryEntity {
         let url = baseDirectory.appendingPathComponent("library.json")
         let data = try Data(contentsOf: url)
-        return try decoder.decode(Library.self, from: data)
+        return try decoder.decode(LibraryEntity.self, from: data)
     }
 
     private static let encoder: JSONEncoder = {

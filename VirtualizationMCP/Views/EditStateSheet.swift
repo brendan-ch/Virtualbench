@@ -10,7 +10,7 @@ struct EditStateSheet: View {
     let stateID: UUID
     let hasSavedState: Bool
 
-    init(state: VMState) {
+    init(state: VMStateEntity) {
         self.stateID = state.id
         self.hasSavedState = state.savedStateFileName != nil
         _cpuCount = State(initialValue: state.cpuCount)

@@ -3,7 +3,7 @@ import SwiftUI
 struct CreateStateSheet: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
-    let image: VMImage
+    let image: VMImageEntity
 
     @State private var name = ""
     @State private var cpuCount = 4

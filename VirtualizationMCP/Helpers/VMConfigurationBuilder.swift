@@ -42,8 +42,8 @@ enum VMConfigurationBuilder {
     static let exchangeShareTag = "vmex"
     static let exchangeShareName = "Exchange"
 
-    static func build(image: VMImage,
-                      state: VMState,
+    static func build(image: VMImageEntity,
+                      state: VMStateEntity,
                       store: LibraryStore) async throws -> VZVirtualMachineConfiguration {
         let exchangeURL = store.exchangeDirectory()
 
@@ -156,8 +156,8 @@ enum VMConfigurationBuilder {
     /// configuration), per Apple's sample; created on demand, never
     /// regenerated afterwards. Images without a template (imported disks) get
     /// freshly initialized auxiliary storage.
-    private static func makeAuxiliaryStorage(image: VMImage,
-                                             state: VMState,
+    private static func makeAuxiliaryStorage(image: VMImageEntity,
+                                             state: VMStateEntity,
                                              hardwareModel: VZMacHardwareModel,
                                              store: LibraryStore) throws -> VZMacAuxiliaryStorage {
         let url = store.stateDirectory(state.id).appendingPathComponent("AuxiliaryStorage.img")
@@ -179,8 +179,8 @@ enum VMConfigurationBuilder {
     /// Boots from `base image (read-only) + per-state overlay (writable)`.
     /// The overlay is created on first start by DiskImageKit; existing overlays
     /// are re-opened so the environment keeps its changes across restarts.
-    private static func makeBootDiskAttachment(image: VMImage,
-                                               state: VMState,
+    private static func makeBootDiskAttachment(image: VMImageEntity,
+                                               state: VMStateEntity,
                                                store: LibraryStore) async throws -> VZDiskImageStorageDeviceAttachment {
         let baseDiskURL = try store.imageDiskURL(image.id)
         let overlayURL = store.stateDirectory(state.id).appendingPathComponent("overlay.asif")
@@ -234,7 +234,7 @@ enum VMConfigurationBuilder {
     /// identifier so a state keeps its DHCP lease across restarts. The 3-byte
     /// XOR-fold makes collisions unlikely for realistic library sizes but does
     /// not guarantee uniqueness across arbitrarily many states.
-    static func guestMACAddressString(for state: VMState) -> String {
+    static func guestMACAddressString(for state: VMStateEntity) -> String {
         let data = state.machineIdentifierData
         var bytes = [UInt8](repeating: 0, count: 3)
         for (index, byte) in data.enumerated() {
@@ -243,7 +243,7 @@ enum VMConfigurationBuilder {
         return String(format: "d6:a7:58:%02x:%02x:%02x", bytes[0], bytes[1], bytes[2])
     }
 
-    private static func makeNetworkDevice(state: VMState) -> VZVirtioNetworkDeviceConfiguration {
+    private static func makeNetworkDevice(state: VMStateEntity) -> VZVirtioNetworkDeviceConfiguration {
         let device = VZVirtioNetworkDeviceConfiguration()
         device.macAddress = VZMACAddress(string: guestMACAddressString(for: state))
             ?? VZMACAddress(string: "d6:a7:58:01:01:01")!
