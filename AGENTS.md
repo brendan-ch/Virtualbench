@@ -7,7 +7,7 @@ making changes; it collects the traps we have actually hit.
 
 - Xcode project uses the **new JSON project format** (`VirtualizationMCP.xcodeproj/project.xcproj`), not `project.pbxproj`. Never hand-edit pbxproj.
 - Source lives in `VirtualizationMCP/` (folder reference — every `.swift` file in it is compiled into the app automatically; **no project-file edits needed** to add files, but also **no way to exclude a file**, so no two files may declare the same symbol, and duplicate `@main` builds break).
-- Test sources live in `VirtualizationMCPTests/` (separate folder, separate target).
+- Test sources live in `VirtualizationMCPTests/` (separate folder, separate target), split by the role of the thing under test, mirroring the app folders: `Stores/`, `Helpers/`, `Services/`, `ViewModels/`, plus `Support/` for the shared `LibraryStoreTestCase` fixture (subclass it for any test that needs a temp-directory `LibraryStore`).
 - Files are organized **by role**; the type name states the role:
   - `Entities/` — data structures bound to the storage format; type names end
     in `-Entity` (`VMImageEntity`, `VMStateEntity`, `ExtraDiskEntity`,

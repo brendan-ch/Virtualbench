@@ -1,0 +1,33 @@
+import XCTest
+
+@MainActor
+final class MCPToolSurfaceTests: XCTestCase {
+    func testSSHToolsAreAdvertised() {
+        let names = MCPTool.all.map { $0.name }
+        XCTAssertTrue(names.contains("ssh_run"))
+        XCTAssertTrue(names.contains("ssh_info"))
+    }
+
+    func testSSHRunRequiresStateIDAndCommand() {
+        let tool = MCPTool.all.first { $0.name == "ssh_run" }
+        let schema = tool?.inputSchema
+        guard case .object(let object) = schema else {
+            return XCTFail("schema is not an object")
+        }
+        guard case .array(let required) = object["required"] ?? .null else {
+            return XCTFail("required is not an array")
+        }
+        XCTAssertEqual(required, [.string("state_id"), .string("command")])
+    }
+
+    func testSSHInfoRequiresStateID() {
+        let tool = MCPTool.all.first { $0.name == "ssh_info" }
+        guard case .object(let object) = tool?.inputSchema else {
+            return XCTFail("schema is not an object")
+        }
+        guard case .array(let required) = object["required"] ?? .null else {
+            return XCTFail("required is not an array")
+        }
+        XCTAssertEqual(required, [.string("state_id")])
+    }
+}
