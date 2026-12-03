@@ -11,7 +11,7 @@ struct ManagerView: View {
 
     var body: some View {
         TabView(selection: $section) {
-            ImagesSectionView()
+            ImagesSectionView(library: library)
                 .tabItem { Label("Images", systemImage: "opticaldisc") }
                 .tag(Section.images)
             StatesSectionView()
