@@ -56,9 +56,13 @@ A freshly installed state is SSH-reachable but not automation-ready:
 
 - **Tier 1 — SSH channel** (exists): shell, file ops, everything non-GUI.
 - **Tier 2 — guest Screen Sharing + host-side VNC client** (the default for
-  GUI automation): enable the guest's Screen Sharing service, drive it from
-  the host over TCP for `vm_screenshot` / `vm_click` / `vm_type` MCP tools.
-  No host windows, no host input events, no host TCC, no guest TCC.
+  GUI automation): enable the guest's Screen Sharing service and read/drive
+  it from the host over TCP. Scope is staged: the first deliverable is
+  **reworking the existing `screenshot` MCP tool** to fetch frames over the
+  guest's Screen Sharing instead of running `screencapture` over SSH — that
+  end-to-end capture is the test that decides whether the tier works at
+  all. Input tools (`vm_click` / `vm_type`) follow only once capture is
+  proven. No host windows, no host input events, no host TCC, no guest TCC.
   Coexists with the optional display window (`Views/VMDisplayWindowView.swift`,
   same auto-logged-in console session).
 - **Tier 3 — SIP-off image flavor** (opt-in, future): image-level
@@ -82,7 +86,6 @@ step — it is the one thing that must run before SSH exists; it stays in
 | 2 | Passwordless sudo drop-in `/etc/sudoers.d/vmcp-agent` (mode 0440) | yes | `test -f /etc/sudoers.d/vmcp-agent` |
 | 3 | Enable Screen Sharing (launchctl screensharing + ARD kickstart) | yes | `launchctl print system/com.apple.screensharing` |
 | 4 | Session hygiene: screensaver password off, display/system sleep off | yes | `pmset -g` / `defaults read` |
-| 5 | *(optional)* per-state computer name | yes | `scutil --get ComputerName` |
 
 Step 1 is the prerequisite that lets every later step run with key auth
 instead of the password/expect path. Step 4 is what keeps Tier 2 alive:
@@ -130,8 +133,8 @@ Settings → Debug tab is where users find out, never a modal.
   `provisioning: {version, completed: [step ids], failed: {step: reason}}`.
   Fresh overlay ⇒ fresh home dir ⇒ steps genuinely re-run; "Reset to Fresh"
   clears the records with the overlay.
-- **Per-image step definitions.** The default flavor ships steps 1–4
-  (5 optional). A future SIP-off flavor adds its TCC steps here. Bumping a
+- **Per-image step definitions.** The default flavor ships steps 1–4.
+  A future SIP-off flavor adds its TCC steps here. Bumping a
   flavor's version re-runs outstanding steps against the new definitions.
 - States installed from macOS < 27 images have no managed account and no
   managed password; provisioning cannot apply to them. Their status is
@@ -145,31 +148,35 @@ Settings → Debug tab is where users find out, never a modal.
 - New MCP tool `provisioning_status` (per state, or all states): reports
   completed / pending / failed per step, plus the failure hints.
 - MCP operations that require a failed step append that step's
-  `failureHint` to their error text (the `GuestScreenshot.tccHint` pattern).
+  `failureHint` to their error text (the hint-attachment pattern
+  `Helpers/GuestScreenshot.swift`'s `tccHint` uses today).
 
 ## Open items
 
-- Host-side VNC client (RFB) for Tier 2 tools — separate feature; the step
-  system lands first and is independently verifiable.
+- The RFB client for the `screenshot` rework only needs the framebuffer-read
+  half first (handshake, Apple-DES auth, framebuffer updates); the input-event
+  half arrives with `vm_click` / `vm_type`, after capture is proven.
 - Screen Sharing enablement commands need validation against macOS 27 guests
   (the ARD `kickstart` route vs plain launchctl), including whether VNC
   control requires the legacy "VNC viewers may control screen" option.
-- Whether step 5 (computer name) is worth keeping.
 - How `provisioning_status` reports while the SSH-wait task is still polling.
 
 ## Suggested exit criteria (fold into GOALS.md when implementation starts)
 
 DONE WHEN:
 
-- [ ] After starting a provisioned state, the five steps converge without any
+- [ ] **The decisive test:** on a freshly provisioned state, the reworked
+      `screenshot` tool captures the guest's screen over the guest's Screen
+      Sharing — no host window, no guest TCC, no manual in-guest steps. The
+      SSH `screencapture` path and its `tccHint` are retired.
+- [ ] After starting a provisioned state, the four steps converge without any
       user action; `state.json` records completion; a second start re-runs
       nothing (probes only).
 - [ ] A deliberately broken step (e.g. unreachable SSH) retries, then logs to
       `ErrorLogService` (visible in Settings → Debug) and is reported by
       `provisioning_status`; the next successful start self-heals it.
 - [ ] Over MCP: `ssh_run` works with key auth on a fresh state (step 1
-      landed), and `screenshot`'s hint text updates to point at
-      `provisioning_status` instead of manual TCC instructions.
+      landed).
 - [ ] Unit tests cover each step's `command()` and `check()` strings and the
       retry/persistence bookkeeping.
 - [ ] macOS < 27 states report "not provisionable", not failed.
