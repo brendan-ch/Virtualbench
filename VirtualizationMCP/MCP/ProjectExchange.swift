@@ -81,7 +81,13 @@ final class ProjectExchange {
         if FileManager.default.fileExists(atPath: linkURL.path) {
             try FileManager.default.removeItem(at: linkURL)
         }
-        try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: source)
+        // virtiofs presents symlinks raw to the guest, so only a relative
+        // target inside the mounted Exchange root resolves in the guest;
+        // host-path attachments (worktrees outside Exchange) stay absolute
+        // and are host-side conveniences that the guest cannot follow.
+        let destination = hostPath == nil ? "../Uploads/\(cleanName)" : source.path
+        try FileManager.default.createSymbolicLink(atPath: linkURL.path,
+                                                   withDestinationPath: destination)
         return Self.guestPath(for: "Projects/\(cleanName)")
     }
 
