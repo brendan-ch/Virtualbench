@@ -1,8 +1,10 @@
 # Guest permissions & post-setup provisioning — design
 
-Status: design, agreed 2026-12-03, not yet implemented. Decisions are marked
-**DECIDED**; everything else is context. When implementation starts, fold the
-exit criteria at the end into `docs/GOALS.md` as a new goal.
+Status: design, agreed 2026-12-03, not yet implemented. References updated to
+the role-based source layout (`Services/`, `Stores/`, `Helpers/`,
+`Entities/`). Decisions are marked **DECIDED**; everything else is context.
+When implementation starts, fold the exit criteria at the end into
+`docs/GOALS.md` as a new goal.
 
 ## Problem
 
@@ -10,9 +12,10 @@ A freshly installed state is SSH-reachable but not automation-ready:
 
 - First-boot provisioning (VZ `VZMacGuestProvisioningOptions`) creates the
   agent account, auto-login, and Remote Login — but the app's SSH public key
-  must still be installed by hand (`SSHKeyStore` mirrors it into the Exchange
-  share; nothing ever runs the install), and passwordless sudo materializes
-  only lazily, inside the first elevated command's `sudo -S` wrapper.
+  must still be installed by hand (`Stores/SSHKeyStore.swift` mirrors it into
+  the Exchange share; nothing ever runs the install), and passwordless sudo
+  materializes only lazily, inside the first elevated command's `sudo -S`
+  wrapper.
 - Anything GUI-side fails: `screencapture` over SSH returns a black frame
   (Screen Recording TCC), input synthesis and AppleScript UI scripting are
   blocked (Accessibility TCC), and in a background guest nobody can click the
@@ -56,8 +59,8 @@ A freshly installed state is SSH-reachable but not automation-ready:
   GUI automation): enable the guest's Screen Sharing service, drive it from
   the host over TCP for `vm_screenshot` / `vm_click` / `vm_type` MCP tools.
   No host windows, no host input events, no host TCC, no guest TCC.
-  Coexists with the optional `VZVirtualMachineView` display window (same
-  auto-logged-in console session).
+  Coexists with the optional display window (`Views/VMDisplayWindowView.swift`,
+  same auto-logged-in console session).
 - **Tier 3 — SIP-off image flavor** (opt-in, future): image-level
   `csrutil disable` during install + first-boot `TCC.db` writes for guests
   that are disposable CI scaffolding. Never the default: it breaks guest
@@ -70,7 +73,7 @@ A freshly installed state is SSH-reachable but not automation-ready:
 
 The complete app-run surface after the OS is installed. Step 0 is not an SSH
 step — it is the one thing that must run before SSH exists; it stays in
-`VMController.boot`.
+`VMControllerService.boot` (`Services/VMControllerService.swift`).
 
 | # | Step | Elevated | Idempotent probe |
 |---|------|----------|------------------|
@@ -89,8 +92,8 @@ VNC input lands on a lock screen forever.
 ### Step registry
 
 One `GuestProvisioningStep` value per row, following the existing
-pure-command-constructor pattern (`GuestSSH.sudoCommand`,
-`GuestScreenshot.captureCommand`):
+pure-command-constructor pattern (`Helpers/GuestSSH.swift`'s `sudoCommand`,
+`Helpers/GuestScreenshot.swift`'s `captureCommand`):
 
 ```
 id, requiresElevation, ordering
@@ -116,13 +119,14 @@ cheap, so partially provisioned states self-heal without any special logic.
 
 **No lazy fallback**: MCP tools never run provisioning steps inline. A tool
 that needs a step which failed reports the failure hint instead. Failures are
-logged to the debug system: `ErrorLog.shared.log("guest-provisioning", …)`
+logged to the debug system: `ErrorLogService.shared.log("guest-provisioning", …)`
 per failed step, with state name, step id, and the last error text — the
 Settings → Debug tab is where users find out, never a modal.
 
 ### Persistence **DECIDED**
 
-- **Per-state completion records**, persisted in `state.json`:
+- **Per-state completion records**, persisted in the state's `state.json`
+  (a `provisioning` field on `VMStateEntity`):
   `provisioning: {version, completed: [step ids], failed: {step: reason}}`.
   Fresh overlay ⇒ fresh home dir ⇒ steps genuinely re-run; "Reset to Fresh"
   clears the records with the overlay.
@@ -136,7 +140,8 @@ Settings → Debug tab is where users find out, never a modal.
 
 ### Failure surface
 
-- `ErrorLog` entry per failed attempt batch (component `guest-provisioning`).
+- `ErrorLogService` entry per failed attempt batch (component
+  `guest-provisioning`).
 - New MCP tool `provisioning_status` (per state, or all states): reports
   completed / pending / failed per step, plus the failure hints.
 - MCP operations that require a failed step append that step's
@@ -160,7 +165,7 @@ DONE WHEN:
       user action; `state.json` records completion; a second start re-runs
       nothing (probes only).
 - [ ] A deliberately broken step (e.g. unreachable SSH) retries, then logs to
-      `ErrorLog` (visible in Settings → Debug) and is reported by
+      `ErrorLogService` (visible in Settings → Debug) and is reported by
       `provisioning_status`; the next successful start self-heals it.
 - [ ] Over MCP: `ssh_run` works with key auth on a fresh state (step 1
       landed), and `screenshot`'s hint text updates to point at
