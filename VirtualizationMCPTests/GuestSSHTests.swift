@@ -137,6 +137,43 @@ final class GuestSSHInvocationTests: XCTestCase {
         XCTAssertFalse(outcome.timedOut)
     }
 
+    func testPasswordCommandScriptQuotesEveryArgument() {
+        let script = GuestSSH.passwordCommandScript(
+            arguments: ["/usr/bin/ssh", "-F", "/dev/null", "-i", "/tmp/my key/id",
+                        "agent@192.168.64.15", "echo it's here"])
+        XCTAssertTrue(script.hasPrefix("exec '/usr/bin/ssh'"))
+        XCTAssertTrue(script.contains("'-F' '/dev/null'"))
+        XCTAssertTrue(script.contains("'/tmp/my key/id'"))
+        XCTAssertTrue(script.contains("'echo it'\\''s here'"))
+    }
+
+    func testPasswordExpectScriptSpawnsThroughSystemBinaries() {
+        let script = GuestSSH.passwordExpectScript(
+            commandScriptPath: "/tmp/vmcp-ssh-x/ssh-command.sh")
+        XCTAssertTrue(script.contains("spawn /bin/sh {/tmp/vmcp-ssh-x/ssh-command.sh}"))
+        XCTAssertTrue(script.contains("$env(VMCP_PASSWORD)"))
+        XCTAssertTrue(script.contains("exit [lindex $result 2]"))
+        XCTAssertFalse(script.contains("askpass"))
+    }
+
+    func testPasswordExpectScriptQuotesBracesInPaths() {
+        let script = GuestSSH.passwordExpectScript(
+            commandScriptPath: "/tmp/br{ac}e/ssh-command.sh")
+        XCTAssertTrue(script.contains("{/tmp/br\\{ac\\}e/ssh-command.sh}"))
+    }
+
+    func testExecuteWithPasswordRunsThroughExpect() async throws {
+        var environment = ProcessInfo.processInfo.environment
+        environment["VMCP_PASSWORD"] = "unused"
+        let outcome = try await GuestSSH.executeWithPassword(
+            arguments: ["/bin/echo", "expect-vmcp"],
+            environment: environment,
+            timeout: 10)
+        XCTAssertEqual(outcome.exitCode, 0)
+        XCTAssertTrue(String(decoding: outcome.stdout, as: UTF8.self)
+            .contains("expect-vmcp"))
+    }
+
     func testExecuteReportsNonZeroExitCodes() async throws {
         let outcome = try await GuestSSH.execute(
             arguments: ["/bin/sh", "-c", "echo to-stderr >&2; exit 7"],

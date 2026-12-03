@@ -291,10 +291,12 @@ enum GuestSSH {
 
     // MARK: - Command execution
 
-    /// Executes one command in the guest. Password authentication (optional)
-    /// is driven through OpenSSH's askpass mechanism; otherwise the managed
-    /// keypair authenticates. Runs the process off the main actor with a
-    /// watchdog that terminates it when the timeout elapses.
+    /// Executes one command in the guest. With the managed key available for
+    /// passwordless auth, ssh runs directly (BatchMode). Otherwise the
+    /// password is answered through an `/usr/bin/expect` driver: the App
+    /// Sandbox cannot exec the askpass helper script, but system binaries are
+    /// executable and the generated scripts are only read. The password is
+    /// read from `VMCP_PASSWORD` so it never appears in argv.
     static func runCommand(state: VMState,
                     user: String,
                     command: String,
@@ -314,9 +316,16 @@ enum GuestSSH {
         let environment = Self.buildEnvironment(password: password,
                                                 askpassURL: keys.askpassURL)
 
-        let outcome = try await Self.execute(arguments: arguments,
+        let outcome: ProcessOutcome
+        if Self.passwordless(with: keys) {
+            outcome = try await Self.execute(arguments: arguments,
                                              environment: environment,
                                              timeout: TimeInterval(timeout))
+        } else {
+            outcome = try await Self.executeWithPassword(arguments: arguments,
+                                                         environment: environment,
+                                                         timeout: TimeInterval(timeout))
+        }
         if outcome.timedOut {
             throw GuestSSHError.timeout(seconds: timeout)
         }
@@ -335,7 +344,7 @@ enum GuestSSH {
     /// requires a password, the managed password is piped to `sudo -S` via
     /// stdin — never a TTY or GUI prompt — and installs the drop-in for every
     /// later call. Authentication itself falls back from the managed key to
-    /// the managed password through askpass.
+    /// the managed password through the expect driver.
     static func runElevatedCommand(state: VMState,
                             user: String,
                             command: String,
@@ -456,6 +465,67 @@ enum GuestSSH {
     nonisolated private static func truncate(_ text: String, limit: Int = 131_072) -> String {
         guard text.count > limit else { return text }
         return String(text.prefix(limit)) + "\n… (output truncated)"
+    }
+
+    // MARK: - Password authentication via expect
+
+    /// The command script `expect` spawns through /bin/sh: one ssh
+    /// invocation with POSIX-quoted arguments (read by sh, never exec'd).
+    nonisolated static func passwordCommandScript(arguments: [String]) -> String {
+        "exec " + arguments.map { Self.shellQuote($0) }.joined(separator: " ") + "\n"
+    }
+
+    /// The expect driver: spawns the command script through /bin/sh, answers
+    /// password prompts from `VMCP_PASSWORD`, and exits with ssh's status.
+    nonisolated static func passwordExpectScript(commandScriptPath: String) -> String {
+        """
+        set timeout -1
+        log_user 1
+        spawn /bin/sh \(Self.tclQuote(commandScriptPath))
+        expect {
+            -re {[Pp]assword:} {
+                send -- "$env(VMCP_PASSWORD)\\r"
+                exp_continue
+            }
+            eof
+        }
+        catch wait result
+        exit [lindex $result 2]
+        """
+    }
+
+    /// Tcl brace quoting for paths: inside braces only backslash, `{` and `}`
+    /// are special.
+    nonisolated static func tclQuote(_ text: String) -> String {
+        let escaped = text
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "{", with: "\\{")
+            .replacingOccurrences(of: "}", with: "\\}")
+        return "{" + escaped + "}"
+    }
+
+    /// Writes the transient scripts under the process temporary directory and
+    /// runs expect; both scripts are removed afterwards.
+    nonisolated static func executeWithPassword(arguments: [String],
+                                                environment: [String: String],
+                                                timeout: TimeInterval) async throws -> ProcessOutcome {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("vmcp-ssh-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory,
+                                                withIntermediateDirectories: true)
+        let commandScriptURL = directory.appendingPathComponent("ssh-command.sh")
+        let expectScriptURL = directory.appendingPathComponent("ssh-driver.exp")
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        try Self.passwordCommandScript(arguments: arguments)
+            .data(using: .utf8)?.write(to: commandScriptURL, options: .atomic)
+        try Self.passwordExpectScript(commandScriptPath: commandScriptURL.path)
+            .data(using: .utf8)?.write(to: expectScriptURL, options: .atomic)
+
+        return try await Self.execute(
+            arguments: ["/usr/bin/expect", "-f", expectScriptURL.path],
+            environment: environment,
+            timeout: timeout)
     }
 
     // MARK: - Process plumbing
