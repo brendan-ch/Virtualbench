@@ -1,15 +1,16 @@
-import Combine
+import Observation
 import SwiftUI
 
 struct CreateStateSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var model: ViewModel
+    @State private var model: ViewModel
 
     init(image: VMImageEntity, library: LibraryStore) {
-        _model = StateObject(wrappedValue: ViewModel(image: image, library: library))
+        _model = State(wrappedValue: ViewModel(image: image, library: library))
     }
 
     var body: some View {
+        @Bindable var model = model
         VStack(alignment: .leading, spacing: 12) {
             Text("New VM State from \u{201C}\(model.imageName)\u{201D}").font(.headline)
             TextField("Name", text: $model.name)
@@ -39,12 +40,13 @@ struct CreateStateSheet: View {
 }
 
 extension CreateStateSheet {
+    @Observable
     @MainActor
-    final class ViewModel: ObservableObject {
-        @Published var name = ""
-        @Published var cpuCount = 4
-        @Published var memoryGiB = 8.0
-        @Published private(set) var errorMessage: String?
+    final class ViewModel {
+        var name = ""
+        var cpuCount = 4
+        var memoryGiB = 8.0
+        private(set) var errorMessage: String?
 
         private let image: VMImageEntity
         private let library: LibraryStore

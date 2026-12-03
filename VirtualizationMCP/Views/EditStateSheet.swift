@@ -1,15 +1,16 @@
-import Combine
+import Observation
 import SwiftUI
 
 struct EditStateSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var model: ViewModel
+    @State private var model: ViewModel
 
     init(state: VMStateEntity, library: LibraryStore) {
-        _model = StateObject(wrappedValue: ViewModel(state: state, library: library))
+        _model = State(wrappedValue: ViewModel(state: state, library: library))
     }
 
     var body: some View {
+        @Bindable var model = model
         VStack(alignment: .leading, spacing: 12) {
             Text("Edit VM State").font(.headline)
             if model.hasSavedState {
@@ -46,15 +47,16 @@ struct EditStateSheet: View {
 }
 
 extension EditStateSheet {
+    @Observable
     @MainActor
-    final class ViewModel: ObservableObject {
-        @Published var cpuCount: Int
-        @Published var memoryGiB: Double
-        @Published var notes: String
-        @Published var newDiskGiB = 32.0
-        @Published private(set) var disks: [ExtraDiskEntity]
-        @Published private(set) var saveErrorMessage: String?
-        @Published private(set) var diskErrorMessage: String?
+    final class ViewModel {
+        var cpuCount: Int
+        var memoryGiB: Double
+        var notes: String
+        var newDiskGiB = 32.0
+        private(set) var disks: [ExtraDiskEntity]
+        private(set) var saveErrorMessage: String?
+        private(set) var diskErrorMessage: String?
 
         let hasSavedState: Bool
         private let stateID: UUID
@@ -112,7 +114,7 @@ extension EditStateSheet {
 }
 
 private struct ExtraDisksEditor: View {
-    @ObservedObject var model: EditStateSheet.ViewModel
+    @Bindable var model: EditStateSheet.ViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
