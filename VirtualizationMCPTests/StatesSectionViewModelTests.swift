@@ -1,0 +1,120 @@
+import XCTest
+@testable import VirtualizationMCP
+
+@MainActor
+final class StatesSectionViewModelTests: LibraryStoreTestCase {
+    private func makeModel() -> StatesSectionView.ViewModel {
+        StatesSectionView.ViewModel(library: store)
+    }
+
+    private func makeState() throws -> VMStateEntity {
+        let image = try makeImage()
+        return try store.createState(fromImage: image.id, name: "state",
+                                     cpuCount: 2, memorySizeBytes: 2_147_483_648)
+    }
+
+    func testMirrorsCatalogAndDerivesRowValues() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        XCTAssertEqual(model.states.map(\.id), [state.id])
+        XCTAssertEqual(model.imageName(for: state), "Test Image")
+        XCTAssertFalse(model.isRunning(state.id))
+
+        try store.renameState(state.id, to: "Renamed")
+        XCTAssertEqual(model.states.first?.name, "Renamed")
+    }
+
+    func testCreateAndEditSheetTargetsRoundTrip() throws {
+        let image = try makeImage()
+        let state = try makeState()
+        let model = makeModel()
+
+        model.beginCreate(from: image)
+        XCTAssertEqual(model.createTarget?.id, image.id)
+        model.cancelCreate()
+        XCTAssertNil(model.createTarget)
+
+        model.beginEdit(state)
+        XCTAssertEqual(model.editTarget?.id, state.id)
+        model.cancelEdit()
+        XCTAssertNil(model.editTarget)
+    }
+
+    func testCommitRenameAppliesAndClearsTarget() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        model.beginRename(state)
+        XCTAssertEqual(model.renameText, "state")
+        model.renameText = "Renamed"
+        model.commitRename()
+
+        XCTAssertNil(model.renameTarget)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(store.state(withID: state.id)?.name, "Renamed")
+    }
+
+    func testCommitRenameSurfacesBlankNameErrorAndClearsTarget() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        model.beginRename(state)
+        model.renameText = "   "
+        model.commitRename()
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertNil(model.renameTarget)
+        XCTAssertEqual(store.state(withID: state.id)?.name, "state")
+    }
+
+    func testCommitDeleteRemovesState() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        model.beginDelete(state)
+        model.commitDelete()
+
+        XCTAssertNil(model.deleteTarget)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertNil(store.state(withID: state.id))
+    }
+
+    func testCommitDeleteRefusedWhileRunning() throws {
+        let state = try makeState()
+        store.isStateRunning = { _ in true }
+        let model = makeModel()
+
+        model.beginDelete(state)
+        model.commitDelete()
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertNil(model.deleteTarget)
+        XCTAssertNotNil(store.state(withID: state.id))
+    }
+
+    func testCommitResetSucceedsWithoutOverlayAndClearsTarget() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        model.beginReset(state)
+        model.commitReset()
+
+        XCTAssertNil(model.resetTarget)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertNotNil(store.state(withID: state.id))
+    }
+
+    func testCommitResetRefusedWhileRunning() throws {
+        let state = try makeState()
+        store.isStateRunning = { _ in true }
+        let model = makeModel()
+
+        model.beginReset(state)
+        model.commitReset()
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertNil(model.resetTarget)
+        XCTAssertNotNil(store.state(withID: state.id))
+    }
+}

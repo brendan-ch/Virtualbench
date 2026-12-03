@@ -1,17 +1,22 @@
+import Combine
+import Observation
 import SwiftUI
 
 struct MenuBarContentView: View {
-    @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var vmManager: VMManagerService
-    @EnvironmentObject private var mcpServer: MCPServerService
+    @State private var model: ViewModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+
+    init(library: LibraryStore, vmManager: VMManagerService, server: MCPServerService) {
+        _model = State(wrappedValue: ViewModel(library: library, vmManager: vmManager,
+                                               server: server))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
             Divider()
-            if library.library.states.isEmpty {
+            if model.states.isEmpty {
                 Text("No VM states yet.")
                     .foregroundStyle(.secondary)
             } else {
@@ -28,9 +33,9 @@ struct MenuBarContentView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(mcpServer.isRunning ? Color.green : Color.gray)
+                    .fill(model.isRunning ? Color.green : Color.gray)
                     .frame(width: 8, height: 8)
-                Text(serverStatusText)
+                Text(model.serverStatusText)
                 Spacer()
             }
             HStack {
@@ -50,18 +55,18 @@ struct MenuBarContentView: View {
     }
 
     private var states: some View {
-        ForEach(Array(library.library.states.enumerated()), id: \.element.id) {
+        ForEach(Array(model.states.enumerated()), id: \.element.id) {
             index, state in
             stateSection(state)
-            if index < library.library.states.count - 1 {
+            if index < model.states.count - 1 {
                 Divider()
             }
         }
     }
 
     private func stateSection(_ state: VMStateEntity) -> some View {
-        let runState = vmManager.runState(for: state.id)
-        let imageName = library.image(withID: state.imageID)?.name ?? "unknown image"
+        let runState = model.runState(for: state.id)
+        let imageName = model.imageName(for: state)
         return VStack(alignment: .leading, spacing: 4) {
             infoRow(state, imageName: imageName, runState: runState)
             buttonRow(state, runState: runState)
@@ -69,13 +74,15 @@ struct MenuBarContentView: View {
         .padding(.vertical, 3)
     }
 
-    private func infoRow(_ state: VMStateEntity, imageName: String, runState: VMRunState) -> some View {
+    private func infoRow(_ state: VMStateEntity,
+                          imageName: String,
+                          runState: VMRunState) -> some View {
         HStack(spacing: 6) {
             Image(systemName: statusSymbol(runState))
                 .foregroundStyle(statusColor(runState))
             VStack(alignment: .leading, spacing: 0) {
                 Text(state.name)
-                Text(subtitle(state, imageName: imageName, runState: runState))
+                Text(ViewModel.subtitle(for: state, imageName: imageName, runState: runState))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -91,28 +98,20 @@ struct MenuBarContentView: View {
                     NSApp.activate()
                 }
                 Button("Save") {
-                    run {
-                        try await vmManager.saveMachineState(stateID: state.id)
-                    }
+                    Task { await model.saveMachineState(state.id) }
                 }
                 Menu("Stop") {
                     Button("Stop") {
-                        run {
-                            _ = try await vmManager.stop(stateID: state.id)
-                        }
+                        Task { await model.stop(state.id) }
                     }
                     Button("Force Stop", role: .destructive) {
-                        run {
-                            try await vmManager.forceStop(stateID: state.id)
-                        }
+                        Task { await model.forceStop(state.id) }
                     }
                 }
                 .fixedSize()
             } else {
                 Button("Start") {
-                    run {
-                        try await vmManager.start(stateID: state.id)
-                    }
+                    Task { await model.start(state.id) }
                 }
             }
             Spacer()
@@ -122,49 +121,20 @@ struct MenuBarContentView: View {
 
     private var footer: some View {
         HStack {
-            if library.activeInstall != nil {
+            if model.activeInstall != nil {
                 Text("macOS install running — quitting is blocked.")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
             Spacer()
             Button("Quit") {
-                if library.activeInstall != nil {
-                    ErrorLogService.shared.log("Library",
-                                        "Quit blocked: a macOS install is in progress. "
-                                        + "Wait for it to finish before quitting.")
-                } else {
-                    vmManager.prepareForTermination()
+                if model.quitRequested() {
                     NSApplication.shared.terminate(nil)
                 }
             }
             .keyboardShortcut("q")
             .controlSize(.small)
         }
-    }
-
-    private var serverStatusText: String {
-        if mcpServer.isRunning, let address = mcpServer.boundAddress {
-            return "MCP Server on \(address)"
-        }
-        if let address = mcpServer.boundAddress, address.hasPrefix("failed") {
-            return "MCP Server \(address)"
-        }
-        return "MCP Server stopped"
-    }
-
-    private func subtitle(_ state: VMStateEntity, imageName: String, runState: VMRunState) -> String {
-        var parts = [imageName, "\(state.cpuCount) vCPU"]
-        switch runState {
-        case .idle: break
-        case .starting: parts.append("starting…")
-        case .running: parts.append("running")
-        case .paused: parts.append("paused")
-        case .stopping: parts.append("stopping…")
-        case .error(let message): parts.append("error: \(message)")
-        }
-        if state.activeSessionID != nil { parts.append("session") }
-        return parts.joined(separator: " · ")
     }
 
     private func statusSymbol(_ runState: VMRunState) -> String {
@@ -186,21 +156,138 @@ struct MenuBarContentView: View {
         case .error: return .red
         }
     }
+}
 
-    private func run(_ body: @escaping () async throws -> Void) {
-        Task {
+extension MenuBarContentView {
+    @Observable
+    @MainActor
+    final class ViewModel {
+        private(set) var images: [VMImageEntity] = []
+        private(set) var states: [VMStateEntity] = []
+        private(set) var activeInstall: LibraryStore.InstallStatus?
+        private(set) var isRunning = false
+        private(set) var boundAddress: String?
+        private(set) var runStates: [UUID: VMRunState] = [:]
+
+        let library: LibraryStore
+        let vmManager: VMManagerService
+        let server: MCPServerService
+        private var cancellables: Set<AnyCancellable> = []
+
+        init(library: LibraryStore, vmManager: VMManagerService, server: MCPServerService) {
+            self.library = library
+            self.vmManager = vmManager
+            self.server = server
+            images = library.library.images
+            states = library.library.states
+            activeInstall = library.activeInstall
+            isRunning = server.isRunning
+            boundAddress = server.boundAddress
+            runStates = vmManager.controllers.mapValues(\.runState)
+            library.$library
+                .sink { [weak self] catalog in
+                    self?.images = catalog.images
+                    self?.states = catalog.states
+                }
+                .store(in: &cancellables)
+            library.$activeInstall
+                .sink { [weak self] in self?.activeInstall = $0 }
+                .store(in: &cancellables)
+            server.$isRunning
+                .sink { [weak self] in self?.isRunning = $0 }
+                .store(in: &cancellables)
+            server.$boundAddress
+                .sink { [weak self] in self?.boundAddress = $0 }
+                .store(in: &cancellables)
+            vmManager.$controllers
+                .sink { [weak self] controllers in
+                    self?.runStates = controllers.mapValues(\.runState)
+                }
+                .store(in: &cancellables)
+        }
+
+        func runState(for stateID: UUID) -> VMRunState {
+            runStates[stateID] ?? .idle
+        }
+
+        func imageName(for state: VMStateEntity) -> String {
+            images.first(where: { $0.id == state.imageID })?.name ?? "unknown image"
+        }
+
+        var serverStatusText: String {
+            Self.serverStatusText(isRunning: isRunning, boundAddress: boundAddress)
+        }
+
+        static func serverStatusText(isRunning: Bool, boundAddress: String?) -> String {
+            if isRunning, let address = boundAddress {
+                return "MCP Server on \(address)"
+            }
+            if let address = boundAddress, address.hasPrefix("failed") {
+                return "MCP Server \(address)"
+            }
+            return "MCP Server stopped"
+        }
+
+        static func subtitle(for state: VMStateEntity,
+                              imageName: String,
+                              runState: VMRunState) -> String {
+            var parts = [imageName, "\(state.cpuCount) vCPU"]
+            switch runState {
+            case .idle: break
+            case .starting: parts.append("starting…")
+            case .running: parts.append("running")
+            case .paused: parts.append("paused")
+            case .stopping: parts.append("stopping…")
+            case .error(let message): parts.append("error: \(message)")
+            }
+            if state.activeSessionID != nil { parts.append("session") }
+            return parts.joined(separator: " · ")
+        }
+
+        func start(_ stateID: UUID) async {
+            await perform { try await vmManager.start(stateID: stateID) }
+        }
+
+        func stop(_ stateID: UUID) async {
+            await perform { _ = try await vmManager.stop(stateID: stateID) }
+        }
+
+        func forceStop(_ stateID: UUID) async {
+            await perform { try await vmManager.forceStop(stateID: stateID) }
+        }
+
+        func saveMachineState(_ stateID: UUID) async {
+            await perform { try await vmManager.saveMachineState(stateID: stateID) }
+        }
+
+        private func perform(_ body: () async throws -> Void) async {
             do {
                 try await body()
             } catch {
                 ErrorLogService.shared.log("Virtualization", error.localizedDescription)
             }
         }
+
+        func quitRequested() -> Bool {
+            if activeInstall != nil {
+                ErrorLogService.shared.log(
+                    "Library",
+                    "Quit blocked: a macOS install is in progress. "
+                    + "Wait for it to finish before quitting.")
+                return false
+            }
+            vmManager.prepareForTermination()
+            return true
+        }
     }
 }
 
 #Preview("Menu Bar") {
-    MenuBarContentView()
-        .environmentObject(previewLibrary())
-        .environmentObject(VMManagerService(library: previewLibrary()))
-        .environmentObject(previewServer())
+    let library = previewLibrary()
+    let manager = VMManagerService(library: library)
+    let exchange = ProjectExchangeService(store: library)
+    let settings = MCPServerSettingsStore()
+    let server = MCPServerService(library: library, vmManager: manager,
+                                  exchange: exchange, settings: settings)
+    return MenuBarContentView(library: library, vmManager: manager, server: server)
 }

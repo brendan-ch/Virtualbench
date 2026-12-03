@@ -14,7 +14,7 @@ struct ManagerView: View {
             ImagesSectionView(library: library)
                 .tabItem { Label("Images", systemImage: "opticaldisc") }
                 .tag(Section.images)
-            StatesSectionView()
+            StatesSectionView(library: library)
                 .tabItem { Label("States", systemImage: "cpu") }
                 .tag(Section.states)
         }

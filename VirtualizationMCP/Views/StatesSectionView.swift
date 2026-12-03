@@ -1,107 +1,204 @@
+import Combine
+import Observation
 import SwiftUI
 
 struct StatesSectionView: View {
-    @EnvironmentObject private var library: LibraryStore
-    @State private var createTarget: VMImageEntity?
-    @State private var editTarget: VMStateEntity?
-    @State private var renameTarget: VMStateEntity?
-    @State private var renameText = ""
-    @State private var deleteTarget: VMStateEntity?
-    @State private var resetTarget: VMStateEntity?
-    @State private var errorMessage: String?
+    @State private var model: ViewModel
+
+    init(library: LibraryStore) {
+        _model = State(wrappedValue: ViewModel(library: library))
+    }
 
     var body: some View {
+        @Bindable var model = model
         VStack(spacing: 0) {
             HStack {
                 Text("VM States").font(.headline)
                 Spacer()
                 Menu {
-                    ForEach(library.library.images) { image in
-                        Button(image.name) { createTarget = image }
+                    ForEach(model.images) { image in
+                        Button(image.name) { model.beginCreate(from: image) }
                     }
                 } label: {
                     Label("New State…", systemImage: "plus")
                 }
-                .disabled(library.library.images.isEmpty)
+                .disabled(model.images.isEmpty)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
 
-            if library.library.states.isEmpty {
+            if model.states.isEmpty {
                 EmptyHintView("No VM states. Create one from a VM image.")
             } else {
-                List(library.library.states) { state in
+                List(model.states) { state in
                     StateRow(state: state,
-                             imageName: library.image(withID: state.imageID)?.name ?? "?",
-                             onEdit: { editTarget = state },
-                             onRename: {
-                                 renameTarget = state
-                                 renameText = state.name
-                             },
-                             onDelete: { deleteTarget = state },
-                     onReset: { resetTarget = state })
+                             imageName: model.imageName(for: state),
+                             isRunning: model.isRunning(state.id),
+                             onEdit: { model.beginEdit(state) },
+                             onRename: { model.beginRename(state) },
+                             onDelete: { model.beginDelete(state) },
+                             onReset: { model.beginReset(state) })
                 }
             }
         }
-        .sheet(item: $createTarget) { image in
-            CreateStateSheet(image: image, library: library)
+        .sheet(item: Binding(get: { model.createTarget },
+                             set: { if $0 == nil { model.cancelCreate() } })) { image in
+            CreateStateSheet(image: image, library: model.library)
         }
-        .sheet(item: $editTarget) { state in
-            EditStateSheet(state: state, library: library)
+        .sheet(item: Binding(get: { model.editTarget },
+                             set: { if $0 == nil { model.cancelEdit() } })) { state in
+            EditStateSheet(state: state, library: model.library)
         }
         .alert("Rename State", isPresented: Binding(
-            get: { renameTarget != nil },
-            set: { if !$0 { renameTarget = nil } })) {
-            TextField("Name", text: $renameText)
-            Button("Rename") {
-                run { try library.renameState(renameTarget!.id, to: renameText) }
-                renameTarget = nil
-            }
-            Button("Cancel", role: .cancel) { renameTarget = nil }
+            get: { model.renameTarget != nil },
+            set: { if !$0 { model.cancelRename() } })) {
+            TextField("Name", text: $model.renameText)
+            Button("Rename") { model.commitRename() }
+            Button("Cancel", role: .cancel) { model.cancelRename() }
         }
         .confirmationDialog(
-            "Delete state \u{201C}\(deleteTarget?.name ?? "")\u{201D} and all of its artifacts?",
-            isPresented: Binding(get: { deleteTarget != nil },
-                                 set: { if !$0 { deleteTarget = nil } }),
+            "Delete state \u{201C}\(model.deleteTarget?.name ?? "")\u{201D} and all of its artifacts?",
+            isPresented: Binding(get: { model.deleteTarget != nil },
+                                 set: { if !$0 { model.cancelDelete() } }),
             titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                run { try library.deleteState(deleteTarget!.id) }
-                deleteTarget = nil
-            }
+            Button("Delete", role: .destructive) { model.commitDelete() }
         }
         .confirmationDialog(
-            "Reset state \u{201C}\(resetTarget?.name ?? "")\u{201D} to fresh? "
+            "Reset state \u{201C}\(model.resetTarget?.name ?? "")\u{201D} to fresh? "
             + "Everything the guest wrote to its disk is discarded.",
-            isPresented: Binding(get: { resetTarget != nil },
-                                 set: { if !$0 { resetTarget = nil } }),
+            isPresented: Binding(get: { model.resetTarget != nil },
+                                 set: { if !$0 { model.cancelReset() } }),
             titleVisibility: .visible) {
-            Button("Reset to Fresh", role: .destructive) {
-                run { try library.resetStateToFresh(resetTarget!.id) }
-                resetTarget = nil
-            }
+            Button("Reset to Fresh", role: .destructive) { model.commitReset() }
         }
-        .alert("Error", isPresented: Binding(get: { errorMessage != nil },
-                                            set: { if !$0 { errorMessage = nil } })) {
+        .alert("Error", isPresented: Binding(get: { model.errorMessage != nil },
+                                            set: { if !$0 { model.dismissError() } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(errorMessage ?? "")
+            Text(model.errorMessage ?? "")
         }
     }
+}
 
-    private func run(_ body: () throws -> Void) {
-        do {
-            try body()
-        } catch {
-            errorMessage = error.localizedDescription
+extension StatesSectionView {
+    @Observable
+    @MainActor
+    final class ViewModel {
+        var renameText = ""
+        private(set) var images: [VMImageEntity] = []
+        private(set) var states: [VMStateEntity] = []
+        private(set) var errorMessage: String?
+        private(set) var createTarget: VMImageEntity?
+        private(set) var editTarget: VMStateEntity?
+        private(set) var renameTarget: VMStateEntity?
+        private(set) var deleteTarget: VMStateEntity?
+        private(set) var resetTarget: VMStateEntity?
+
+        let library: LibraryStore
+        private var cancellables: Set<AnyCancellable> = []
+
+        init(library: LibraryStore) {
+            self.library = library
+            images = library.library.images
+            states = library.library.states
+            library.$library
+                .sink { [weak self] catalog in
+                    self?.images = catalog.images
+                    self?.states = catalog.states
+                }
+                .store(in: &cancellables)
+        }
+
+        func imageName(for state: VMStateEntity) -> String {
+            images.first(where: { $0.id == state.imageID })?.name ?? "?"
+        }
+
+        func isRunning(_ stateID: UUID) -> Bool {
+            library.isStateRunning(stateID)
+        }
+
+        func beginCreate(from image: VMImageEntity) {
+            createTarget = image
+        }
+
+        func cancelCreate() {
+            createTarget = nil
+        }
+
+        func beginEdit(_ state: VMStateEntity) {
+            editTarget = state
+        }
+
+        func cancelEdit() {
+            editTarget = nil
+        }
+
+        func beginRename(_ state: VMStateEntity) {
+            renameTarget = state
+            renameText = state.name
+        }
+
+        func commitRename() {
+            guard let target = renameTarget else { return }
+            do {
+                try library.renameState(target.id, to: renameText)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            renameTarget = nil
+        }
+
+        func cancelRename() {
+            renameTarget = nil
+        }
+
+        func beginDelete(_ state: VMStateEntity) {
+            deleteTarget = state
+        }
+
+        func commitDelete() {
+            guard let target = deleteTarget else { return }
+            do {
+                try library.deleteState(target.id)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            deleteTarget = nil
+        }
+
+        func cancelDelete() {
+            deleteTarget = nil
+        }
+
+        func beginReset(_ state: VMStateEntity) {
+            resetTarget = state
+        }
+
+        func commitReset() {
+            guard let target = resetTarget else { return }
+            do {
+                try library.resetStateToFresh(target.id)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            resetTarget = nil
+        }
+
+        func cancelReset() {
+            resetTarget = nil
+        }
+
+        func dismissError() {
+            errorMessage = nil
         }
     }
 }
 
 private struct StateRow: View {
-    @EnvironmentObject private var library: LibraryStore
     @Environment(\.openWindow) private var openWindow
     let state: VMStateEntity
     let imageName: String
+    let isRunning: Bool
     let onEdit: () -> Void
     let onRename: () -> Void
     let onDelete: () -> Void
@@ -129,7 +226,7 @@ private struct StateRow: View {
                     openWindow(id: "vm-display", value: state.id)
                     NSApp.activate()
                 }
-                .disabled(!library.isStateRunning(state.id))
+                .disabled(!isRunning)
                 Button("Edit…", action: onEdit)
                 Button("Rename…", action: onRename)
                 Divider()
@@ -142,4 +239,9 @@ private struct StateRow: View {
             .fixedSize()
         }
     }
+}
+
+#Preview("States") {
+    StatesSectionView(library: previewLibrary())
+        .frame(width: 780, height: 560)
 }

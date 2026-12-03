@@ -25,10 +25,7 @@ struct VirtualizationMCPApp: App {
 
     var body: some Scene {
         MenuBarExtra("Virtualization Environments", systemImage: "cube.transparent") {
-            MenuBarContentView()
-                .environmentObject(library)
-                .environmentObject(vmManager)
-                .environmentObject(mcpServer)
+            MenuBarContentView(library: library, vmManager: vmManager, server: mcpServer)
         }
         .menuBarExtraStyle(.window)
 
