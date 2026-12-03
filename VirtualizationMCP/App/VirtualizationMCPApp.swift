@@ -39,23 +39,19 @@ struct VirtualizationMCPApp: App {
 
         WindowGroup(id: "vm-display", for: UUID.self) { $displayStateID in
             if let stateID = displayStateID {
-                VMDisplayWindowView(stateID: stateID)
-                    .environmentObject(library)
-                    .environmentObject(vmManager)
+                VMDisplayWindowView(stateID: stateID, library: library, vmManager: vmManager)
             }
         }
         .defaultSize(width: 960, height: 640)
 
         Settings {
             TabView {
-                ServerSettingsView()
+                ServerSettingsView(server: mcpServer, settings: serverSettings)
                     .tabItem { Label("Server", systemImage: "server.rack") }
                 DebugLogView()
                     .tabItem { Label("Debug", systemImage: "ladybug") }
             }
             .frame(width: 460, height: 360)
-            .environmentObject(serverSettings)
-            .environmentObject(mcpServer)
         }
     }
 }

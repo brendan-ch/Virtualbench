@@ -1,31 +1,35 @@
+import Combine
+import Observation
 import SwiftUI
 
 struct ServerSettingsView: View {
-    @EnvironmentObject private var settings: MCPServerSettingsStore
-    @EnvironmentObject private var server: MCPServerService
-    @State private var errorMessage: String?
+    @State private var model: ViewModel
+    @ObservedObject private var settings: MCPServerSettingsStore
+
+    init(server: MCPServerService, settings: MCPServerSettingsStore) {
+        self.settings = settings
+        _model = State(wrappedValue: ViewModel(server: server, settings: settings))
+    }
 
     var body: some View {
         Form {
             Section("MCP Server") {
                 HStack {
                     Circle()
-                        .fill(server.isRunning ? Color.green : Color.gray)
+                        .fill(model.isRunning ? Color.green : Color.gray)
                         .frame(width: 8, height: 8)
-                    Text(server.isRunning
-                         ? "Running on \(server.boundAddress ?? "")"
+                    Text(model.isRunning
+                         ? "Running on \(model.boundAddress ?? "")"
                          : "Stopped")
                     Spacer()
-                    if server.isRunning {
-                        Button("Stop") { server.stop() }
+                    if model.isRunning {
+                        Button("Stop") { model.stopServer() }
                     } else {
-                        Button("Start") {
-                            run { try server.start() }
-                        }
+                        Button("Start") { model.startServer() }
                     }
                 }
-                if server.isRunning {
-                    Text("Endpoint: http://\(server.boundAddress ?? "")/mcp")
+                if model.isRunning {
+                    Text("Endpoint: http://\(model.boundAddress ?? "")/mcp")
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                 }
@@ -45,28 +49,72 @@ struct ServerSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Button("Apply & Restart") {
-                    run {
-                        server.stop()
-                        try server.start()
-                    }
+                    model.applyAndRestart()
                 }
-                .disabled(!server.isRunning && settings.port == 0)
+                .disabled(!model.canApply)
             }
         }
         .formStyle(.grouped)
-        .alert("Error", isPresented: Binding(get: { errorMessage != nil },
-                                            set: { if !$0 { errorMessage = nil } })) {
+        .alert("Error", isPresented: Binding(get: { model.errorMessage != nil },
+                                            set: { if !$0 { model.dismissError() } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(errorMessage ?? "")
+            Text(model.errorMessage ?? "")
         }
     }
+}
 
-    private func run(_ body: () throws -> Void) {
-        do {
-            try body()
-        } catch {
-            errorMessage = error.localizedDescription
+extension ServerSettingsView {
+    @Observable
+    @MainActor
+    final class ViewModel {
+        private(set) var isRunning = false
+        private(set) var boundAddress: String?
+        private(set) var canApply = false
+        private(set) var errorMessage: String?
+
+        private let server: MCPServerService
+        private let settings: MCPServerSettingsStore
+        private var cancellables: Set<AnyCancellable> = []
+
+        init(server: MCPServerService, settings: MCPServerSettingsStore) {
+            self.server = server
+            self.settings = settings
+            isRunning = server.isRunning
+            boundAddress = server.boundAddress
+            canApply = server.isRunning || settings.port != 0
+            server.$isRunning
+                .sink { [weak self] in self?.isRunning = $0 }
+                .store(in: &cancellables)
+            server.$boundAddress
+                .sink { [weak self] in self?.boundAddress = $0 }
+                .store(in: &cancellables)
+            Publishers.CombineLatest(settings.$port, server.$isRunning)
+                .sink { [weak self] port, isRunning in
+                    self?.canApply = isRunning || port != 0
+                }
+                .store(in: &cancellables)
+        }
+
+        func startServer() {
+            do {
+                try server.start()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+
+        func stopServer() {
+            server.stop()
+        }
+
+        func applyAndRestart() {
+            server.stop()
+            startServer()
+        }
+
+        func dismissError() {
+            errorMessage = nil
         }
     }
 }
@@ -78,9 +126,7 @@ struct ServerSettingsView: View {
     let manager = VMManagerService(library: store)
     let exchange = ProjectExchangeService(store: store)
     let server = MCPServerService(library: store, vmManager: manager,
-                           exchange: exchange, settings: settings)
-    return ServerSettingsView()
-        .environmentObject(settings)
-        .environmentObject(server)
+                                  exchange: exchange, settings: settings)
+    return ServerSettingsView(server: server, settings: settings)
         .frame(width: 420, height: 320)
 }
