@@ -8,6 +8,20 @@ making changes; it collects the traps we have actually hit.
 - Xcode project uses the **new JSON project format** (`VirtualizationMCP.xcodeproj/project.xcproj`), not `project.pbxproj`. Never hand-edit pbxproj.
 - Source lives in `VirtualizationMCP/` (folder reference — every `.swift` file in it is compiled into the app automatically; **no project-file edits needed** to add files, but also **no way to exclude a file**, so no two files may declare the same symbol, and duplicate `@main` builds break).
 - Test sources live in `VirtualizationMCPTests/` (separate folder, separate target).
+- Files are organized **by role**; the type name states the role:
+  - `Entities/` — data structures bound to the storage format; type names end
+    in `-Entity` (`VMImageEntity`, `VMStateEntity`, `ExtraDiskEntity`,
+    `LibraryEntity`). `LibraryError` is the domain error enum, not an entity.
+    No DTO layer: the entities are plain `Codable` values with no logic, and
+    the store persists them directly.
+  - `Stores/` — loading/saving; names end in `Store`; created at the app root
+    and injected (mostly by passing them into view inits, not environment).
+  - `Helpers/` — pure functions inside `enum` namespaces.
+  - `Services/` — runtime orchestrators (`VMManagerService`, `VMControllerService`,
+    `ErrorLogService`) and the MCP stack (`MCPServerService`, `MCPService`,
+    `ProjectExchangeService`, JSONRPC wire types).
+  - `Views/` — one file per view; a view's file also declares its view model.
+  - `App/` — the entry point only (`VirtualizationMCPApp.swift`).
 
 ## New-format project file traps
 
@@ -20,13 +34,15 @@ making changes; it collects the traps we have actually hit.
 
 - `xcodebuild` CLI works; the shell is usable but **some commands are intermittently permission-denied** — retry with a simpler command (no pipes, no `$()` substitution) or use the Xcode MCP tools.
 - Tests run with: `xcodebuild build -project VirtualizationMCP.xcodeproj -target VirtualizationMCPTests -configuration Debug -sdk macosx -quiet` then `xcrun xctest build/Debug/VirtualizationMCPTests.xctest`.
+- A single test runs with: `xcrun xctest -XCTest SuiteClass/testMethod build/Debug/VirtualizationMCPTests.xctest` (space-separated, not `-only-testing`).
 - Do **not** try to make schemes testable by hand-writing `.xcscheme`/`.xctestplan` files — Xcode auto-generates schemes that shadow them and xcodebuild reports "not configured for the test action". The `xcrun xctest` path above is the reliable one.
+- Network.framework trap in tests: an `NWListener` **without a `newConnectionHandler` never reaches `.ready`** — always set one before `start()`. Bind test listeners on loopback ports below the ephemeral range; port 0 gives an ephemeral port whose number is *not* reflected in the app's reported address (`127.0.0.1:0`).
 - Always `git commit` after every verified iteration (user asked for frequent commits).
 
 ## Swift concurrency (important)
 
 - `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` and `SWIFT_APPROACHABLE_CONCURRENCY = YES`: **everything is MainActor by default** unless marked otherwise.
-- With `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY`, imports are not re-exported: `@Published`/`ObservableObject` require an explicit `import Combine` even in files that import SwiftUI.
+- With `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY`, imports are not re-exported: `@Published`/`ObservableObject` require an explicit `import Combine`, and `@Observable` requires an explicit `import Observation` — even in files that import SwiftUI.
 - Virtualization framework delegate methods are called on the VM's private queue — mark every `VZVirtualMachineDelegate` method `nonisolated` and hop back with `Task { @MainActor in ... }`.
 - Keep heavy I/O (multi-GB disk image work) off the main actor: `Task.detached` for DiskImageKit stacking and the like.
 
@@ -41,10 +57,31 @@ making changes; it collects the traps we have actually hit.
 
 ## UI
 
-- Every view lives in its own file under `App/Views/`.
-- Add `#Preview` macros for every view; previews build realistic content from a temporary library (`PreviewSupport`), never from the user's real one.
+- Every view lives in its own file under `Views/`, and the view's **view model
+  is a nested class in an extension of the view, named `ViewModel`**
+  (`extension MyView { @Observable @MainActor final class ViewModel }`), so
+  tests reference it as `MyView.ViewModel`.
+- Dependencies (stores/services) flow through the view's `init` into the model
+  (`_model = State(wrappedValue: ViewModel(...))`), never through the
+  environment — except `ManagerView`, which still receives
+  `.environmentObject(library)`/`.environmentObject(vmManager)`.
+- Views render **exclusively from their view model**. Stores are
+  `ObservableObject`, view models are `@Observable`; a view model mirrors the
+  store state it renders (Combine subscriptions on `$library`,
+  `$activeInstall`, `$controllers`, …) because Observation cannot track
+  Combine properties. Bindings into model fields use a local
+  `@Bindable var model = model` in `body`; bindings to a store's own fields
+  with no logic (e.g. the settings port) may stay on the store directly
+  via `@ObservedObject`.
+- Pure presentation (colors, SF Symbol names) stays in the view; text
+  composition and decisions belong to the view model.
+- Error surfaces: stores throw `LibraryError`; view models surface
+  `error.localizedDescription` in an observable error field; views render it.
+  App-wide background errors go to `ErrorLogService.shared`.
+- Add `#Preview` macros for every view; previews build realistic content from
+  a temporary library (`previewLibrary()` in `Views/PreviewSupport.swift`),
+  never from the user's real one.
 - Previews fail with `UnsupportedProductTypeError` when the **active scheme is the test target** — previews only render under the app scheme (`VirtualizationMCP`). Always check the active scheme before debugging preview errors.
-- Keep error surfaces uniform: store throws `LibraryError`; views show `error.localizedDescription` in an alert.
 
 ## Hygiene
 
