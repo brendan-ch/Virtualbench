@@ -3,19 +3,19 @@ import SwiftUI
 @main
 struct VirtualizationMCPApp: App {
     @StateObject private var library: LibraryStore
-    @StateObject private var vmManager: VMManager
-    @StateObject private var serverSettings: MCPServerSettings
-    @StateObject private var mcpServer: MCPServer
+    @StateObject private var vmManager: VMManagerService
+    @StateObject private var serverSettings: MCPServerSettingsStore
+    @StateObject private var mcpServer: MCPServerService
 
     init() {
         let store = LibraryStore(baseDirectory: LibraryStore.defaultBaseDirectory)
-        let settings = MCPServerSettings()
-        let manager = VMManager(library: store)
-        let exchange = ProjectExchange(store: store)
+        let settings = MCPServerSettingsStore()
+        let manager = VMManagerService(library: store)
+        let exchange = ProjectExchangeService(store: store)
         _library = StateObject(wrappedValue: store)
         _vmManager = StateObject(wrappedValue: manager)
         _serverSettings = StateObject(wrappedValue: settings)
-        let server = MCPServer(library: store, vmManager: manager,
+        let server = MCPServerService(library: store, vmManager: manager,
                                exchange: exchange, settings: settings)
         _mcpServer = StateObject(wrappedValue: server)
         if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == nil {

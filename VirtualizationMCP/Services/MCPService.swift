@@ -9,11 +9,11 @@ final class MCPService {
     static let serverName = "VirtualizationMCP"
 
     private let library: LibraryStore
-    private let vmManager: VMManager
-    private let exchange: ProjectExchange
+    private let vmManager: VMManagerService
+    private let exchange: ProjectExchangeService
     private let sshKeys: SSHKeyStore
 
-    init(library: LibraryStore, vmManager: VMManager, exchange: ProjectExchange) {
+    init(library: LibraryStore, vmManager: VMManagerService, exchange: ProjectExchangeService) {
         self.library = library
         self.vmManager = vmManager
         self.exchange = exchange
@@ -186,7 +186,7 @@ final class MCPService {
         let archive = try base64Argument(arguments["archive_base64"])
         let target = try exchange.uploadProject(name: name, archiveData: archive)
         return "Uploaded to \(target.path). Guests see it at "
-               + ProjectExchange.guestPath(for: "Uploads/\(target.lastPathComponent)")
+               + ProjectExchangeService.guestPath(for: "Uploads/\(target.lastPathComponent)")
     }
 
     private func runAttachProject(_ arguments: [String: JSONValue]) throws -> String {
@@ -222,7 +222,7 @@ final class MCPService {
         guard vmManager.runState(for: stateID).isActive else {
             throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
         }
-        let user = arguments["user"]?.stringValue ?? GuestCredentials.guestUsername
+        let user = arguments["user"]?.stringValue ?? GuestCredentialsStore.guestUsername
         let password = arguments["password"]?.stringValue
         let elevated = arguments["elevated"]?.boolValue ?? true
         let host = arguments["host"]?.stringValue
@@ -268,13 +268,13 @@ final class MCPService {
             "running": .bool(running),
             "guest_mac": .string(mac),
             "guest_ip": address.map { .string($0) } ?? .null,
-            "user_hint": .string(GuestCredentials.guestUsername),
+            "user_hint": .string(GuestCredentialsStore.guestUsername),
             "public_key_path": .string(library.baseDirectory
                 .appendingPathComponent("SSH/\(SSHKeyStore.keyName).pub").path),
             "public_key": .string(publicKey),
             "bootstrap": .string(
                 "States installed from a macOS 27+ image need no setup: the first boot "
-                + "provisions the managed agent account (user \(GuestCredentials.guestUsername), "
+                + "provisions the managed agent account (user \(GuestCredentialsStore.guestUsername), "
                 + "the app's managed password, Remote Login enabled, automatic login), and "
                 + "ssh_run elevates via passwordless sudo it installs itself. For older "
                 + "images, enable Remote Login in the guest (System Settings → General → "
@@ -303,7 +303,7 @@ final class MCPService {
         guard vmManager.runState(for: stateID).isActive else {
             throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
         }
-        let user = arguments["user"]?.stringValue ?? GuestCredentials.guestUsername
+        let user = arguments["user"]?.stringValue ?? GuestCredentialsStore.guestUsername
         let password = arguments["password"]?.stringValue
         let elevated = arguments["elevated"]?.boolValue ?? false
         let host = arguments["host"]?.stringValue
@@ -313,7 +313,7 @@ final class MCPService {
         try FileManager.default.createDirectory(at: capturesURL, withIntermediateDirectories: true)
         let fileName = "screenshot-\(UUID().uuidString).png"
         let hostURL = capturesURL.appendingPathComponent(fileName)
-        let guestPath = ProjectExchange.guestPath(
+        let guestPath = ProjectExchangeService.guestPath(
             for: "\(GuestScreenshot.directoryName)/\(fileName)")
 
         let managedPassword = try? library.guestCredentials.password()

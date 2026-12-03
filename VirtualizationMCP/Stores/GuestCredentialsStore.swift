@@ -7,7 +7,7 @@ import Security
 /// credential per library: any agent with MCP access has elevated access to
 /// every VM without per-VM setup.
 @MainActor
-final class GuestCredentials {
+final class GuestCredentialsStore {
     static let guestUsername = "agent"
     static let guestFullName = "Agent"
 

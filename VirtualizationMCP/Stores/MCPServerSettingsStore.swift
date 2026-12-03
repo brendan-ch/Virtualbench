@@ -3,7 +3,7 @@ import Foundation
 
 /// Settings for the MCP server, persisted in UserDefaults.
 @MainActor
-final class MCPServerSettings: ObservableObject {
+final class MCPServerSettingsStore: ObservableObject {
     static let portKey = "mcp.port"
     static let exposeOnLANKey = "mcp.exposeOnLAN"
 

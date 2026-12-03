@@ -2,8 +2,8 @@ import SwiftUI
 
 struct MenuBarContentView: View {
     @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var vmManager: VMManager
-    @EnvironmentObject private var mcpServer: MCPServer
+    @EnvironmentObject private var vmManager: VMManagerService
+    @EnvironmentObject private var mcpServer: MCPServerService
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
@@ -130,7 +130,7 @@ struct MenuBarContentView: View {
             Spacer()
             Button("Quit") {
                 if library.activeInstall != nil {
-                    ErrorLog.shared.log("Library",
+                    ErrorLogService.shared.log("Library",
                                         "Quit blocked: a macOS install is in progress. "
                                         + "Wait for it to finish before quitting.")
                 } else {
@@ -192,7 +192,7 @@ struct MenuBarContentView: View {
             do {
                 try await body()
             } catch {
-                ErrorLog.shared.log("Virtualization", error.localizedDescription)
+                ErrorLogService.shared.log("Virtualization", error.localizedDescription)
             }
         }
     }
@@ -201,6 +201,6 @@ struct MenuBarContentView: View {
 #Preview("Menu Bar") {
     MenuBarContentView()
         .environmentObject(previewLibrary())
-        .environmentObject(VMManager(library: previewLibrary()))
+        .environmentObject(VMManagerService(library: previewLibrary()))
         .environmentObject(previewServer())
 }

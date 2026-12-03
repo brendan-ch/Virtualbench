@@ -6,18 +6,18 @@ import Network
 /// POST /mcp carries JSON-RPC messages; responses are plain JSON (no SSE
 /// streams needed because the server sends no unsolicited messages).
 @MainActor
-final class MCPServer: ObservableObject {
+final class MCPServerService: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var boundAddress: String?
 
     private var listener: NWListener?
     private let service: MCPService
-    private var settings: MCPServerSettings
+    private var settings: MCPServerSettingsStore
     private let sessionID = UUID().uuidString
     private var pendingBuffers: [ObjectIdentifier: Data] = [:]
 
-    init(library: LibraryStore, vmManager: VMManager, exchange: ProjectExchange,
-         settings: MCPServerSettings) {
+    init(library: LibraryStore, vmManager: VMManagerService, exchange: ProjectExchangeService,
+         settings: MCPServerSettingsStore) {
         self.service = MCPService(library: library, vmManager: vmManager, exchange: exchange)
         self.settings = settings
     }
@@ -41,7 +41,7 @@ final class MCPServer: ObservableObject {
                 beginAccepting(listener, addressDescription: "127.0.0.1:\(port.rawValue)")
             }
         } catch {
-            ErrorLog.shared.log("MCP Server",
+            ErrorLogService.shared.log("MCP Server",
                                 "Failed to start on port \(settings.port): \(error.localizedDescription)")
             throw error
         }
@@ -66,7 +66,7 @@ final class MCPServer: ObservableObject {
                 case .failed(let error):
                     self.isRunning = false
                     self.boundAddress = "failed: \(error.localizedDescription)"
-                    ErrorLog.shared.log("MCP Server",
+                    ErrorLogService.shared.log("MCP Server",
                                         "Listener failed: \(error.localizedDescription)")
                 case .cancelled:
                     self.isRunning = false

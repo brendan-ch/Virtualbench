@@ -37,12 +37,12 @@ private func makePreviewDisk(named name: String) throws -> URL {
 
 /// A sample MCP server wired to a temporary preview library.
 @MainActor
-func previewServer() -> MCPServer {
+func previewServer() -> MCPServerService {
     let store = LibraryStore(baseDirectory: URL(fileURLWithPath: NSTemporaryDirectory())
         .appendingPathComponent("preview-\(UUID().uuidString)", isDirectory: true))
-    let manager = VMManager(library: store)
-    let exchange = ProjectExchange(store: store)
-    let settings = MCPServerSettings()
-    return MCPServer(library: store, vmManager: manager,
+    let manager = VMManagerService(library: store)
+    let exchange = ProjectExchangeService(store: store)
+    let settings = MCPServerSettingsStore()
+    return MCPServerService(library: store, vmManager: manager,
                      exchange: exchange, settings: settings)
 }

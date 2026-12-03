@@ -25,7 +25,7 @@ enum VMRunState: Equatable {
 /// stop, and save. Delegate callbacks arrive on the VM's queue and are hopped
 /// back to the main actor, where all of this class's API lives.
 @MainActor
-final class VMController: NSObject {
+final class VMControllerService: NSObject {
     let stateID: UUID
     private(set) var machine: VZVirtualMachine?
 
@@ -37,9 +37,9 @@ final class VMController: NSObject {
     @Published private(set) var runState: VMRunState = .idle
 
     private weak var store: LibraryStore?
-    private weak var manager: VMManager?
+    private weak var manager: VMManagerService?
 
-    init(stateID: UUID, store: LibraryStore, manager: VMManager) {
+    init(stateID: UUID, store: LibraryStore, manager: VMManagerService) {
         self.stateID = stateID
         self.store = store
         self.manager = manager
@@ -89,8 +89,8 @@ final class VMController: NSObject {
             if let store,
                let password = try? store.guestCredentials.password() {
                 let provisioning = VZMacGuestProvisioningOptions()
-                provisioning.fullName = GuestCredentials.guestFullName
-                provisioning.username = GuestCredentials.guestUsername
+                provisioning.fullName = GuestCredentialsStore.guestFullName
+                provisioning.username = GuestCredentialsStore.guestUsername
                 provisioning.password = password
                 provisioning.logsInAutomatically = true
                 provisioning.enablesRemoteLogin = true
@@ -140,7 +140,7 @@ final class VMController: NSObject {
                 self.machine = nil
                 manager?.controllerDidStop(stateID: stateID)
                 runState = .error("Resume after restore failed: \(error.localizedDescription)")
-                ErrorLog.shared.log("Virtualization",
+                ErrorLogService.shared.log("Virtualization",
                                     "Resume after restore failed: \(error.localizedDescription)")
                 throw LibraryError.stateBusy(state.id,
                                              reason: "resume after restore failed: \(error.localizedDescription)")
@@ -151,7 +151,7 @@ final class VMController: NSObject {
                 try await boot(machine: machine, image: image)
             } catch {
                 runState = .error("Boot after failed restore: \(error.localizedDescription)")
-                ErrorLog.shared.log("Virtualization",
+                ErrorLogService.shared.log("Virtualization",
                                     "Boot after failed restore: \(error.localizedDescription)")
             }
         }
@@ -259,7 +259,7 @@ final class VMController: NSObject {
         machine = nil
         if let reason {
             runState = .error(reason)
-            ErrorLog.shared.log("Virtualization", reason)
+            ErrorLogService.shared.log("Virtualization", reason)
         } else {
             runState = .idle
         }
@@ -267,7 +267,7 @@ final class VMController: NSObject {
     }
 }
 
-extension VMController: VZVirtualMachineDelegate {
+extension VMControllerService: VZVirtualMachineDelegate {
     nonisolated func virtualMachine(_ virtualMachine: VZVirtualMachine,
                                     didTransitionToState state: VZVirtualMachine.State) {
         Task { @MainActor in

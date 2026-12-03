@@ -8,7 +8,7 @@ import Virtualization
 struct VMDisplayWindowView: View {
     let stateID: UUID
     @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var vmManager: VMManager
+    @EnvironmentObject private var vmManager: VMManagerService
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var closeTask: Task<Void, Never>?
 
@@ -90,6 +90,6 @@ struct VMDisplayView: NSViewRepresentable {
 #Preview("Display Window – Stopped") {
     VMDisplayWindowView(stateID: UUID())
         .environmentObject(previewLibrary())
-        .environmentObject(VMManager(library: previewLibrary()))
+        .environmentObject(VMManagerService(library: previewLibrary()))
         .frame(width: 900, height: 600)
 }

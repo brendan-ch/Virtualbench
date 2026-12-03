@@ -5,7 +5,7 @@ import Foundation
 /// Exchange root — file contents are never copied, and running VMs pick up the
 /// change without a restart because the Exchange root is the mounted share.
 @MainActor
-final class ProjectExchange {
+final class ProjectExchangeService {
     private let store: LibraryStore
 
     init(store: LibraryStore) {

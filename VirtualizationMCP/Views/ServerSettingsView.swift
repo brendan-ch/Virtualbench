@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct ServerSettingsView: View {
-    @EnvironmentObject private var settings: MCPServerSettings
-    @EnvironmentObject private var server: MCPServer
+    @EnvironmentObject private var settings: MCPServerSettingsStore
+    @EnvironmentObject private var server: MCPServerService
     @State private var errorMessage: String?
 
     var body: some View {
@@ -74,10 +74,10 @@ struct ServerSettingsView: View {
 #Preview("Server Settings") {
     let store = LibraryStore(baseDirectory: URL(fileURLWithPath: NSTemporaryDirectory())
         .appendingPathComponent("preview-settings-\(UUID().uuidString)"))
-    let settings = MCPServerSettings()
-    let manager = VMManager(library: store)
-    let exchange = ProjectExchange(store: store)
-    let server = MCPServer(library: store, vmManager: manager,
+    let settings = MCPServerSettingsStore()
+    let manager = VMManagerService(library: store)
+    let exchange = ProjectExchangeService(store: store)
+    let server = MCPServerService(library: store, vmManager: manager,
                            exchange: exchange, settings: settings)
     return ServerSettingsView()
         .environmentObject(settings)

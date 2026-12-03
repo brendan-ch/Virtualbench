@@ -4,7 +4,7 @@ import Foundation
 /// In-memory rolling log of component errors. Shown in the settings Debug
 /// tab so failures never need to interrupt with alerts.
 @MainActor
-final class ErrorLog: ObservableObject {
+final class ErrorLogService: ObservableObject {
     struct Entry: Identifiable, Equatable {
         let id = UUID()
         let date: Date
@@ -12,7 +12,7 @@ final class ErrorLog: ObservableObject {
         let message: String
     }
 
-    static let shared = ErrorLog()
+    static let shared = ErrorLogService()
     static let maximumEntries = 200
 
     @Published private(set) var entries: [Entry] = []

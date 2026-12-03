@@ -233,7 +233,7 @@ final class GuestCredentialsTests: XCTestCase {
         let base = FileManager.default.temporaryDirectory
             .appendingPathComponent("vmcp-creds-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
-        let store = GuestCredentials(baseDirectory: base)
+        let store = GuestCredentialsStore(baseDirectory: base)
 
         let first = try store.password()
         XCTAssertEqual(first.count, 28)
@@ -241,7 +241,7 @@ final class GuestCredentialsTests: XCTestCase {
         XCTAssertFalse(first.contains("'"))
         XCTAssertEqual(first, first.filter { $0.isLetter || $0.isNumber })
 
-        let reloaded = GuestCredentials(baseDirectory: base)
+        let reloaded = GuestCredentialsStore(baseDirectory: base)
         XCTAssertEqual(try reloaded.password(), first)
 
         let persisted = try String(contentsOf: base.appendingPathComponent("Guest/password"),
@@ -251,7 +251,7 @@ final class GuestCredentialsTests: XCTestCase {
     }
 
     func testGuestAccountConstants() {
-        XCTAssertEqual(GuestCredentials.guestUsername, "agent")
-        XCTAssertFalse(GuestCredentials.guestFullName.isEmpty)
+        XCTAssertEqual(GuestCredentialsStore.guestUsername, "agent")
+        XCTAssertFalse(GuestCredentialsStore.guestFullName.isEmpty)
     }
 }

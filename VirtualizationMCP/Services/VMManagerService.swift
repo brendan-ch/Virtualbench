@@ -6,7 +6,7 @@ import Virtualization
 /// Owns the running VM controllers. Enforces the Apple Silicon limit of two
 /// concurrently running macOS VMs and ties session leases to state start.
 @MainActor
-final class VMManager: ObservableObject {
+final class VMManagerService: ObservableObject {
     static let maximumRunningVMs = 2
     static let defaultStopTimeout: TimeInterval = 30
 
@@ -22,7 +22,7 @@ final class VMManager: ObservableObject {
     }
 
     private let library: LibraryStore
-    @Published private(set) var controllers: [UUID: VMController] = [:]
+    @Published private(set) var controllers: [UUID: VMControllerService] = [:]
 
     init(library: LibraryStore) {
         self.library = library
@@ -73,7 +73,7 @@ final class VMManager: ObservableObject {
             try library.beginSession(stateID, sessionID: sessionID)
         }
 
-        let controller = controllers[stateID] ?? VMController(stateID: stateID,
+        let controller = controllers[stateID] ?? VMControllerService(stateID: stateID,
                                                               store: library,
                                                               manager: self)
         controllers[stateID] = controller
@@ -146,7 +146,7 @@ final class VMManager: ObservableObject {
         do {
             let result = try await GuestSSH.runElevatedCommand(
                 state: state,
-                user: GuestCredentials.guestUsername,
+                user: GuestCredentialsStore.guestUsername,
                 command: "/sbin/shutdown -h now",
                 host: nil,
                 password: nil,

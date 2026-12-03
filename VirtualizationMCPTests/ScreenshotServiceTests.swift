@@ -42,9 +42,9 @@ final class ScreenshotServiceTests: XCTestCase {
         let image = try store.createImage(name: "img", diskSourceURL: source)
         let state = try store.createState(fromImage: image.id, name: "shot",
                                           cpuCount: 2, memorySizeBytes: 4_294_967_296)
-        let manager = VMManager(library: store)
+        let manager = VMManagerService(library: store)
         let service = MCPService(library: store, vmManager: manager,
-                                 exchange: ProjectExchange(store: store))
+                                 exchange: ProjectExchangeService(store: store))
         return (service, store, state)
     }
 

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DebugLogView: View {
-    @ObservedObject private var log = ErrorLog.shared
+    @ObservedObject private var log = ErrorLogService.shared
 
     var body: some View {
         Group {
