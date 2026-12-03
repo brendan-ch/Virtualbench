@@ -119,12 +119,21 @@ final class GuestSSHInvocationTests: XCTestCase {
                                                 command: "id", keys: keys)
         XCTAssertFalse(arguments.contains("BatchMode=yes"))
 
-        let environment = GuestSSH.buildEnvironment(password: "secret",
-                                                    askpassURL: keys.askpassURL)
-        XCTAssertEqual(environment["SSH_ASKPASS"], keys.askpassURL?.path)
-        XCTAssertEqual(environment["SSH_ASKPASS_REQUIRE"], "force")
+        let environment = GuestSSH.buildEnvironment(password: "secret")
+        XCTAssertNil(environment["SSH_ASKPASS"])
+        XCTAssertNil(environment["SSH_ASKPASS_REQUIRE"])
         XCTAssertEqual(environment["VMCP_PASSWORD"], "secret")
         XCTAssertNil(environment["SSH_AUTH_SOCK"])
+    }
+
+    func testEnvironmentStripsInheritedAskpassVariables() {
+        var inherited = ProcessInfo.processInfo.environment
+        inherited["SSH_ASKPASS"] = "/tmp/legacy-askpass.sh"
+        inherited["SSH_ASKPASS_REQUIRE"] = "force"
+        let stripped = GuestSSH.buildEnvironment(password: nil, inherited: inherited)
+        XCTAssertNil(stripped["SSH_ASKPASS"])
+        XCTAssertNil(stripped["SSH_ASKPASS_REQUIRE"])
+        XCTAssertNil(stripped["VMCP_PASSWORD"])
     }
 
     func testExecuteCapturesOutputAndExitCode() async throws {

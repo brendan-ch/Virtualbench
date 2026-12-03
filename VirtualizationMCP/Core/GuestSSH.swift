@@ -313,8 +313,7 @@ enum GuestSSH {
         }
         let arguments = Self.buildArguments(user: user, host: resolvedHost,
                                             command: command, keys: keys)
-        let environment = Self.buildEnvironment(password: password,
-                                                askpassURL: keys.askpassURL)
+        let environment = Self.buildEnvironment(password: password)
 
         let outcome: ProcessOutcome
         if Self.passwordless(with: keys) {
@@ -445,16 +444,17 @@ enum GuestSSH {
         keys.askpassURL == nil
     }
 
-    /// The askpass helper reads the password from the environment so it never
-    /// appears in argv or process listings.
+    /// The password travels in the environment only. Askpass variables are
+    /// always stripped: passwordless runs never prompt (BatchMode), and
+    /// password runs answer the pty prompt through the expect driver, which
+    /// requires ssh not to force the (sandbox-blocked) askpass helper.
     nonisolated static func buildEnvironment(password: String?,
-                                             askpassURL: URL?) -> [String: String] {
-        var environment = ProcessInfo.processInfo.environment
+                                             inherited: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        var environment = inherited
         environment.removeValue(forKey: "SSH_AUTH_SOCK")
-        if let password, let askpassURL {
-            environment["SSH_ASKPASS"] = askpassURL.path
-            environment["SSH_ASKPASS_REQUIRE"] = "force"
-            environment["DISPLAY"] = ":0"
+        environment.removeValue(forKey: "SSH_ASKPASS")
+        environment.removeValue(forKey: "SSH_ASKPASS_REQUIRE")
+        if let password {
             environment["VMCP_PASSWORD"] = password
         } else {
             environment.removeValue(forKey: "VMCP_PASSWORD")
