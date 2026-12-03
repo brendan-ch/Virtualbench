@@ -119,6 +119,7 @@ final class MCPService {
         case .sshRun: return textContent(try await runSSHRun(arguments))
         case .sshInfo: return textContent(try await runSSHInfo(arguments))
         case .screenshot: return try await runScreenshot(arguments)
+        case .provisioningStatus: return textContent(try runProvisioningStatus(arguments))
         }
     }
 
@@ -179,6 +180,65 @@ final class MCPService {
             return "SSH was unavailable for state \(stateID.uuidString); a plain guest shutdown "
                    + "was requested, which may require confirmation inside the guest."
         }
+    }
+
+    private func runProvisioningStatus(_ arguments: [String: JSONValue]) throws -> String {
+        let states: [VMStateEntity]
+        if let value = arguments["state_id"] {
+            let stateID = try uuidArgument(value)
+            guard let state = library.state(withID: stateID) else {
+                throw LibraryError.stateNotFound(stateID)
+            }
+            states = [state]
+        } else {
+            states = library.library.states
+        }
+        return JSONValue.array(states.map(provisioningEntry)).encodedString
+    }
+
+    /// One state's provisioning status entry. Derived from the image's guest
+    /// version, the persisted record, and whether a proactive run is active —
+    /// never triggers provisioning itself.
+    private func provisioningEntry(_ state: VMStateEntity) -> JSONValue {
+        var entry: [String: JSONValue] = [
+            "id": .string(state.id.uuidString),
+            "name": .string(state.name),
+            "provisioning_active": .bool(vmManager.provisioning.isProvisioning(state.id)),
+        ]
+        if GuestProvisioningService.provisionable(
+                imageVersion: library.image(withID: state.imageID)?.macOSVersion) == false {
+            entry["status"] = .string("not-provisionable")
+            entry["note"] = .string(
+                "The image predates macOS 27 first-boot provisioning: no managed guest account "
+                    + "exists. Set up Remote Login and the app's SSH key manually (see ssh_info).")
+            return .object(entry)
+        }
+        guard let record = state.provisioning else {
+            let active = vmManager.provisioning.isProvisioning(state.id)
+            entry["status"] = .string(active ? "provisioning" : "pending")
+            entry["pending"] = .array(GuestProvisioningSteps.allIDs.map { .string($0) })
+            if !active {
+                entry["note"] = .string(
+                    "No record yet; the steps run automatically the next time the state starts.")
+            }
+            return .object(entry)
+        }
+        entry["version"] = .number(Double(record.version))
+        entry["completed"] = .array(record.completed.map { .string($0) })
+        entry["failed"] = .object(record.failed.mapValues { JSONValue.string($0) })
+        let pending = GuestProvisioningSteps.allIDs.filter {
+            !record.completed.contains($0) && record.failed[$0] == nil
+        }
+        entry["pending"] = .array(pending.map { .string($0) })
+        if record.failed.isEmpty {
+            entry["status"] = .string("complete")
+        } else {
+            entry["status"] = .string("failed")
+            entry["hints"] = .array(record.failed.keys.map { id in
+                .string("\(id): \(GuestProvisioningSteps.hint(for: id))")
+            })
+        }
+        return .object(entry)
     }
 
     private func runUploadProject(_ arguments: [String: JSONValue]) throws -> String {
@@ -392,7 +452,7 @@ enum MCPTool {
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
-         .sshRun, .sshInfo, .screenshot]
+         .sshRun, .sshInfo, .screenshot, .provisioningStatus]
     }
 
     case listImages
@@ -406,6 +466,7 @@ enum MCPTool {
     case sshRun
     case sshInfo
     case screenshot
+    case provisioningStatus
 
     var name: String {
         switch self {
@@ -420,6 +481,7 @@ enum MCPTool {
         case .sshRun: return "ssh_run"
         case .sshInfo: return "ssh_info"
         case .screenshot: return "screenshot"
+        case .provisioningStatus: return "provisioning_status"
         }
     }
 
@@ -451,6 +513,8 @@ enum MCPTool {
             return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
         case .screenshot:
             return "Capture a screenshot of a running VM state's guest desktop. Runs screencapture in the guest, writing into the Exchange share, and returns the PNG as image content plus its host and guest paths. The capture runs as the guest user's session by default (Screen Recording permission is per user session); set elevated=true to try the root context instead."
+        case .provisioningStatus:
+            return "Post-setup provisioning status for VM states: which guest setup steps (managed SSH key, passwordless sudo, Screen Sharing enable, session hygiene) are completed, failed with reasons and hints, or pending. Pass state_id for one state; omit it for all states. Steps run automatically right after a state starts — this tool never triggers them; a failed step is retried on the next start."
         }
     }
 
@@ -506,6 +570,9 @@ enum MCPTool {
                                            "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
             properties["timeout_seconds"] = .object(["type": .string("number")])
             required = [.string("state_id")]
+        case .provisioningStatus:
+            properties["state_id"] = .object(["type": .string("string"),
+                                              "description": .string("One state's status; all states when omitted.")])
         }
 
         var schema: [String: JSONValue] = [

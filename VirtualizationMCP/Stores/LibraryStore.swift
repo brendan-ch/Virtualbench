@@ -568,14 +568,26 @@ final class LibraryStore: ObservableObject {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Updates a state's post-setup provisioning record (step completion
+    /// and failures). Written by the proactive provisioning run only.
+    func recordProvisioning(_ stateID: UUID, record: ProvisioningEntity) throws {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        library.states[index].provisioning = record
+    }
+
     /// Discards everything the guest wrote: deletes the per-state overlay so
     /// the next start recreates it from the untouched base image. The saved
-    /// machine state is invalid afterwards and is removed as well.
+    /// machine state is invalid afterwards and is removed as well, and the
+    /// provisioning record no longer describes the fresh guest, so it goes
+    /// too — the next start re-provisions from scratch.
     func resetStateToFresh(_ stateID: UUID) throws {
-        guard library.states.contains(where: { $0.id == stateID }) else {
+        guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
             throw LibraryError.stateNotFound(stateID)
         }
         guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+        library.states[index].provisioning = nil
         let overlayURL = stateDirectory(stateID).appendingPathComponent("overlay.asif")
         guard FileManager.default.fileExists(atPath: overlayURL.path) else { return }
         try FileManager.default.removeItem(at: overlayURL)

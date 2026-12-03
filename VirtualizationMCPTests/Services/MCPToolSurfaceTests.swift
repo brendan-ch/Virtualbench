@@ -30,4 +30,23 @@ final class MCPToolSurfaceTests: XCTestCase {
         }
         XCTAssertEqual(required, [.string("state_id")])
     }
+
+    func testProvisioningStatusIsAdvertised() {
+        let names = MCPTool.all.map { $0.name }
+        XCTAssertTrue(names.contains("provisioning_status"))
+    }
+
+    func testProvisioningStatusStateIDIsOptional() {
+        let tool = MCPTool.all.first { $0.name == "provisioning_status" }
+        guard case .object(let object) = tool?.inputSchema else {
+            return XCTFail("schema is not an object")
+        }
+        guard case .object(let properties) = object["properties"] ?? .null else {
+            return XCTFail("properties is not an object")
+        }
+        guard case .object = properties["state_id"] ?? .null else {
+            return XCTFail("state_id is not described")
+        }
+        XCTAssertNil(object["required"])
+    }
 }

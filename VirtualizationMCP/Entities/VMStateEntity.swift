@@ -15,6 +15,8 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
     var extraDisks: [ExtraDiskEntity]
     var savedStateFileName: String?
     var activeSessionID: String?
+    /// Post-setup step completion; nil until the first provisioning run.
+    var provisioning: ProvisioningEntity?
     var createdAt: Date
 
     init(id: UUID = UUID(),
@@ -27,6 +29,7 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
          extraDisks: [ExtraDiskEntity] = [],
          savedStateFileName: String? = nil,
          activeSessionID: String? = nil,
+         provisioning: ProvisioningEntity? = nil,
          createdAt: Date = Date()) {
         self.id = id
         self.name = name
@@ -38,6 +41,7 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
         self.extraDisks = extraDisks
         self.savedStateFileName = savedStateFileName
         self.activeSessionID = activeSessionID
+        self.provisioning = provisioning
         self.createdAt = createdAt
     }
 }

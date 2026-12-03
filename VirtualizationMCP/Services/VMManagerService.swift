@@ -22,10 +22,14 @@ final class VMManagerService: ObservableObject {
     }
 
     private let library: LibraryStore
+    /// Proactive post-setup runs for started states; exposed read-only for
+    /// the MCP status tool.
+    private(set) var provisioning: GuestProvisioningService
     @Published private(set) var controllers: [UUID: VMControllerService] = [:]
 
     init(library: LibraryStore) {
         self.library = library
+        self.provisioning = GuestProvisioningService(library: library)
         library.isStateRunning = { [weak self] stateID in
             self?.controllers[stateID]?.runState.isActive ?? false
         }
@@ -79,6 +83,7 @@ final class VMManagerService: ObservableObject {
         controllers[stateID] = controller
         do {
             try await controller.start(image: image, state: state)
+            provisioning.beginProvisioning(stateID: stateID)
         } catch {
             // Never leave a lease held by a session whose start failed.
             if let sessionID {
@@ -183,5 +188,6 @@ final class VMManagerService: ObservableObject {
 
     func controllerDidStop(stateID: UUID) {
         controllers[stateID] = nil
+        provisioning.cancel(stateID: stateID)
     }
 }
