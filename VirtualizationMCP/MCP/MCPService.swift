@@ -233,7 +233,7 @@ final class MCPService {
                                                      user: user,
                                                      command: command,
                                                      host: host,
-                                                     password: password,
+                                                     password: password ?? managedPassword,
                                                      elevated: elevated,
                                                      managedPassword: managedPassword,
                                                      timeoutSeconds: timeout,

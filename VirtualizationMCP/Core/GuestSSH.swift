@@ -476,7 +476,8 @@ enum GuestSSH {
     }
 
     /// The expect driver: spawns the command script through /bin/sh, answers
-    /// password prompts from `VMCP_PASSWORD`, and exits with ssh's status.
+    /// password prompts from `VMCP_PASSWORD` (an empty line when unset), and
+    /// exits with ssh's status.
     nonisolated static func passwordExpectScript(commandScriptPath: String) -> String {
         """
         set timeout -1
@@ -484,13 +485,17 @@ enum GuestSSH {
         spawn /bin/sh \(Self.tclQuote(commandScriptPath))
         expect {
             -re {[Pp]assword:} {
-                send -- "$env(VMCP_PASSWORD)\\r"
+                if {[info exists env(VMCP_PASSWORD)]} {
+                    send -- "$env(VMCP_PASSWORD)\\r"
+                } else {
+                    send -- "\\r"
+                }
                 exp_continue
             }
             eof
         }
         catch wait result
-        exit [lindex $result 2]
+        exit [lindex $result 3]
         """
     }
 

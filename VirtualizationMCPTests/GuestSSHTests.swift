@@ -160,8 +160,8 @@ final class GuestSSHInvocationTests: XCTestCase {
         let script = GuestSSH.passwordExpectScript(
             commandScriptPath: "/tmp/vmcp-ssh-x/ssh-command.sh")
         XCTAssertTrue(script.contains("spawn /bin/sh {/tmp/vmcp-ssh-x/ssh-command.sh}"))
-        XCTAssertTrue(script.contains("$env(VMCP_PASSWORD)"))
-        XCTAssertTrue(script.contains("exit [lindex $result 2]"))
+        XCTAssertTrue(script.contains("info exists env(VMCP_PASSWORD)"))
+        XCTAssertTrue(script.contains("exit [lindex $result 3]"))
         XCTAssertFalse(script.contains("askpass"))
     }
 
