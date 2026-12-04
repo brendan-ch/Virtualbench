@@ -59,42 +59,35 @@ final class ProjectExchangeService {
 
     /// Attaches a project to the Exchange root via symlink. With no host path,
     /// the previously uploaded project of the same name is attached; otherwise
-    /// `hostPath` (e.g. a local worktree on this machine) is attached directly.
+    /// `hostPath` (e.g. a local worktree on this machine) is first cloned into
+    /// `Uploads/<name>` — see `cloneIntoUploads`.
     func attachProject(name: String, hostPath: URL? = nil) throws -> String {
         let cleanName = try sanitizedProjectName(name)
-        let source: URL
         if let hostPath {
-            var isDirectory = ObjCBool(false)
-            guard FileManager.default.fileExists(atPath: hostPath.path, isDirectory: &isDirectory),
-                  isDirectory.boolValue else {
-                throw LibraryError.io("Project directory not found at \(hostPath.path).")
-            }
-            source = hostPath
+            try cloneIntoUploads(hostPath, underName: cleanName)
         } else {
-            source = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)
-            guard FileManager.default.fileExists(atPath: source.path) else {
+            let uploaded = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)
+            guard projectExists(at: uploaded) else {
                 throw LibraryError.io("No uploaded project named \u{201C}\(cleanName)\u{201D}. Upload it first.")
             }
         }
 
         let linkURL = projectsURL.appendingPathComponent(cleanName, isDirectory: true)
-        if FileManager.default.fileExists(atPath: linkURL.path) {
+        if projectExists(at: linkURL) {
             try FileManager.default.removeItem(at: linkURL)
         }
-        // virtiofs presents symlinks raw to the guest, so only a relative
-        // target inside the mounted Exchange root resolves in the guest;
-        // host-path attachments (worktrees outside Exchange) stay absolute
-        // and are host-side conveniences that the guest cannot follow.
-        let destination = hostPath == nil ? "../Uploads/\(cleanName)" : source.path
+        // virtiofs presents symlinks raw to the guest, which resolves targets
+        // against its own filesystem; the Exchange root is the only shared
+        // directory, so only a relative target inside it resolves in the guest.
         try FileManager.default.createSymbolicLink(atPath: linkURL.path,
-                                                   withDestinationPath: destination)
+                                                   withDestinationPath: "../Uploads/\(cleanName)")
         return Self.guestPath(for: "Projects/\(cleanName)")
     }
 
     func detachProject(name: String) throws {
         let cleanName = try sanitizedProjectName(name)
         let linkURL = projectsURL.appendingPathComponent(cleanName, isDirectory: true)
-        guard FileManager.default.fileExists(atPath: linkURL.path) else {
+        guard projectExists(at: linkURL) else {
             throw LibraryError.io("No attached project named \u{201C}\(cleanName)\u{201D}.")
         }
         try FileManager.default.removeItem(at: linkURL)
@@ -111,6 +104,49 @@ final class ProjectExchangeService {
     }
 
     // MARK: - Helpers
+
+    /// Copies `hostPath` into `Uploads/<name>`, atomically replacing any
+    /// previous upload of the same name, so the attachment is inside the sole
+    /// virtiofs shared directory. `copyItem` performs an APFS copy-on-write
+    /// clone on APFS volumes, so unchanged blocks are not duplicated on disk.
+    private func cloneIntoUploads(_ hostPath: URL, underName cleanName: String) throws {
+        var isDirectory = ObjCBool(false)
+        guard FileManager.default.fileExists(atPath: hostPath.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            throw LibraryError.io("Project directory not found at \(hostPath.path).")
+        }
+
+        let target = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)
+        var resolvedHost = hostPath
+        resolvedHost.resolveSymlinksInPath()
+        var resolvedTarget = target
+        resolvedTarget.resolveSymlinksInPath()
+        if resolvedHost.path == resolvedTarget.path {
+            return
+        }
+
+        let stagingURL = uploadsURL.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.copyItem(at: hostPath, to: stagingURL)
+            if FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.removeItem(at: target)
+            }
+            try FileManager.default.moveItem(at: stagingURL, to: target)
+        } catch {
+            try? FileManager.default.removeItem(at: stagingURL)
+            throw error
+        }
+    }
+
+    /// True for a real file or directory and for a symlink whether or not its
+    /// target still exists — `fileExists(atPath:)` follows symlinks and misses
+    /// dangling ones, which would wedge detach and re-attach.
+    private func projectExists(at url: URL) -> Bool {
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            return true
+        }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
 
     func sanitizedProjectName(_ name: String) throws -> String {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz"

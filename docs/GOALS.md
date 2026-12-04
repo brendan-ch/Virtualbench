@@ -20,9 +20,12 @@ Apple's Virtualization framework (Apple silicon only).
   (system limit; see `VZError.Code.virtualMachineLimitExceeded`).
 - One **active agentic session** per VM state at a time.
 - Graphics device is always configured while a VM runs; viewing is optional.
-- The active project's worktree is attached to a VM through a stable virtiofs
-  shared directory (the "Exchange" root). Attaching/detaching a project creates
-  or removes a symlink inside the Exchange folder — no file copies, no VM restart.
+- The active project is attached to a VM through a stable virtiofs shared
+  directory (the "Exchange" root). Attaching creates a relative symlink inside
+  `Exchange/Projects` — for host directories, the directory is first cloned
+  copy-on-write into `Exchange/Uploads` (APFS clone, no data duplication for
+  unchanged blocks) because a symlink to a host path outside the Exchange root
+  never resolves inside the guest. No VM restart.
 
 ## Goals (goal-driven development)
 
@@ -49,9 +52,13 @@ DONE WHEN:
   -32601; endpoint `http://127.0.0.1:7717/mcp`).
 - [x] `upload_project` accepts a base64 tar.gz archive and materializes it
   under `Exchange/Uploads` (verified with a real archive over the wire).
-- [x] `attach_project` / `detach_project` attach a local worktree or an
-  uploaded project to the Exchange root via symlinks without copying files
-  (verified over the wire; guest sees `/Volumes/vmex/Projects/<name>`).
+- [x] `attach_project` / `detach_project` attach an uploaded project via a
+  relative symlink, or a host directory cloned copy-on-write into
+  `Exchange/Uploads` first (verified over the wire; guest sees
+  `/Volumes/vmex/Exchange/Projects/<name>`). Correction: the original "host
+  worktree via symlink, no copies" claim was wrong — host-absolute symlink
+  targets never resolve inside the guest, because the guest resolves virtiofs
+  symlinks against its own filesystem; fixed in this branch.
 
 ### Goal 3 — Event log + agent-debuggable MCP tooling
 
@@ -119,7 +126,7 @@ DONE WHEN:
     saved.vzvmsave
   Exchange/
     Uploads/<project>/    # materialized uploaded projects
-    Projects/<name> -> <symlink to worktree or uploaded project>
+    Projects/<name> -> ../Uploads/<project>   # the only shared root in the guest
 ```
 
 Every VM mounts the Exchange root as one virtiofs shared directory
