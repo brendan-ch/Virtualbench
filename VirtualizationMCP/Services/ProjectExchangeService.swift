@@ -26,7 +26,8 @@ final class ProjectExchangeService {
     // MARK: - Upload
 
     /// Materializes a (possibly gzipped) tar archive under `Uploads/<name>`,
-    /// atomically replacing any previous upload of the same name.
+    /// replacing any previous upload of the same name; the old content stays
+    /// visible until the swap, so guests never see a missing directory.
     func uploadProject(name: String, archiveData: Data) throws -> URL {
         let cleanName = try sanitizedProjectName(name)
         let stagingURL = uploadsURL.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
@@ -48,10 +49,13 @@ final class ProjectExchangeService {
         }
 
         let target = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)
-        if FileManager.default.fileExists(atPath: target.path) {
-            try FileManager.default.removeItem(at: target)
+        let displaced = uploadsURL.appendingPathComponent(".staging-old-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try Self.swapIn(source: stagingURL, target: target, displaced: displaced)
+        } catch {
+            try? FileManager.default.removeItem(at: stagingURL)
+            throw error
         }
-        try FileManager.default.moveItem(at: stagingURL, to: target)
         return target
     }
 
@@ -60,20 +64,24 @@ final class ProjectExchangeService {
     /// Attaches a project to the Exchange root via symlink. With no host path,
     /// the previously uploaded project of the same name is attached; otherwise
     /// `hostPath` (e.g. a local worktree on this machine) is first cloned into
-    /// `Uploads/<name>` — see `cloneIntoUploads`.
-    func attachProject(name: String, hostPath: URL? = nil) throws -> String {
+    /// `Uploads/<name>` — see `cloneIntoUploads`. The clone runs off the main
+    /// actor because a real worktree can take minutes to copy.
+    func attachProject(name: String, hostPath: URL? = nil) async throws -> String {
         let cleanName = try sanitizedProjectName(name)
         if let hostPath {
-            try cloneIntoUploads(hostPath, underName: cleanName)
+            let uploads = uploadsURL
+            try await Task.detached(priority: .userInitiated) {
+                try Self.cloneIntoUploads(hostPath, underName: cleanName, uploadsURL: uploads)
+            }.value
         } else {
             let uploaded = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)
-            guard projectExists(at: uploaded) else {
+            guard FileManager.default.fileExists(atPath: uploaded.path) else {
                 throw LibraryError.io("No uploaded project named \u{201C}\(cleanName)\u{201D}. Upload it first.")
             }
         }
 
         let linkURL = projectsURL.appendingPathComponent(cleanName, isDirectory: true)
-        if projectExists(at: linkURL) {
+        if Self.projectExists(at: linkURL) {
             try FileManager.default.removeItem(at: linkURL)
         }
         // virtiofs presents symlinks raw to the guest, which resolves targets
@@ -87,7 +95,7 @@ final class ProjectExchangeService {
     func detachProject(name: String) throws {
         let cleanName = try sanitizedProjectName(name)
         let linkURL = projectsURL.appendingPathComponent(cleanName, isDirectory: true)
-        guard projectExists(at: linkURL) else {
+        guard Self.projectExists(at: linkURL) else {
             throw LibraryError.io("No attached project named \u{201C}\(cleanName)\u{201D}.")
         }
         try FileManager.default.removeItem(at: linkURL)
@@ -105,11 +113,14 @@ final class ProjectExchangeService {
 
     // MARK: - Helpers
 
-    /// Copies `hostPath` into `Uploads/<name>`, atomically replacing any
-    /// previous upload of the same name, so the attachment is inside the sole
-    /// virtiofs shared directory. `copyItem` performs an APFS copy-on-write
-    /// clone on APFS volumes, so unchanged blocks are not duplicated on disk.
-    private func cloneIntoUploads(_ hostPath: URL, underName cleanName: String) throws {
+    /// Copies `hostPath` into `Uploads/<name>`, replacing any previous upload
+    /// of the same name, so the attachment is inside the sole virtiofs shared
+    /// directory. `copyItem` performs an APFS copy-on-write clone on APFS
+    /// volumes, so unchanged blocks are not duplicated on disk. Static and
+    /// nonisolated so it can run off the main actor.
+    nonisolated static func cloneIntoUploads(_ hostPath: URL,
+                                             underName cleanName: String,
+                                             uploadsURL: URL) throws {
         var isDirectory = ObjCBool(false)
         guard FileManager.default.fileExists(atPath: hostPath.path, isDirectory: &isDirectory),
               isDirectory.boolValue else {
@@ -121,19 +132,45 @@ final class ProjectExchangeService {
         resolvedHost.resolveSymlinksInPath()
         var resolvedTarget = target
         resolvedTarget.resolveSymlinksInPath()
-        if resolvedHost.path == resolvedTarget.path {
+        if resolvedTarget.path == resolvedHost.path {
             return
+        }
+        guard !resolvedTarget.path.hasPrefix(resolvedHost.path + "/") else {
+            throw LibraryError.io("Cannot attach \(hostPath.path): it contains the "
+                                  + "Exchange uploads directory.")
         }
 
         let stagingURL = uploadsURL.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
+        let displacedURL = uploadsURL.appendingPathComponent(".staging-old-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.copyItem(at: hostPath, to: stagingURL)
-            if FileManager.default.fileExists(atPath: target.path) {
-                try FileManager.default.removeItem(at: target)
-            }
-            try FileManager.default.moveItem(at: stagingURL, to: target)
+            try swapIn(source: stagingURL, target: target, displaced: displacedURL)
         } catch {
             try? FileManager.default.removeItem(at: stagingURL)
+            throw error
+        }
+    }
+
+    /// Replaces `target` with `source` by renaming the old tree aside first,
+    /// so a guest reading through the mounted Exchange root sees either the
+    /// old or the new content — never a missing directory — and the old tree
+    /// is deleted only after the swap. On failure the old tree is restored.
+    nonisolated private static func swapIn(source: URL, target: URL, displaced: URL) throws {
+        do {
+            if projectExists(at: target) {
+                try FileManager.default.moveItem(at: target, to: displaced)
+            }
+            try FileManager.default.moveItem(at: source, to: target)
+            if FileManager.default.fileExists(atPath: displaced.path) {
+                try FileManager.default.removeItem(at: displaced)
+            }
+        } catch {
+            if !FileManager.default.fileExists(atPath: target.path),
+               FileManager.default.fileExists(atPath: displaced.path) {
+                try? FileManager.default.moveItem(at: displaced, to: target)
+            } else {
+                try? FileManager.default.removeItem(at: displaced)
+            }
             throw error
         }
     }
@@ -141,7 +178,7 @@ final class ProjectExchangeService {
     /// True for a real file or directory and for a symlink whether or not its
     /// target still exists — `fileExists(atPath:)` follows symlinks and misses
     /// dangling ones, which would wedge detach and re-attach.
-    private func projectExists(at url: URL) -> Bool {
+    nonisolated static func projectExists(at url: URL) -> Bool {
         if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
             return true
         }

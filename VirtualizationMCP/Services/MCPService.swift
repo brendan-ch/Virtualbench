@@ -136,7 +136,7 @@ final class MCPService {
         case .startVM: return textContent(try await runStartVM(arguments))
         case .stopVM: return textContent(try await runStopVM(arguments))
         case .uploadProject: return textContent(try runUploadProject(arguments))
-        case .attachProject: return textContent(try runAttachProject(arguments))
+        case .attachProject: return textContent(try await runAttachProject(arguments))
         case .detachProject: return textContent(try runDetachProject(arguments))
         case .listProjects: return textContent(try runListProjects())
         case .sshRun: return textContent(try await runSSHRun(arguments))
@@ -278,10 +278,10 @@ final class MCPService {
                + ProjectExchangeService.guestPath(for: "Uploads/\(target.lastPathComponent)")
     }
 
-    private func runAttachProject(_ arguments: [String: JSONValue]) throws -> String {
+    private func runAttachProject(_ arguments: [String: JSONValue]) async throws -> String {
         let name = try stringArgument(arguments["name"], "name")
         let hostPath = arguments["host_path"]?.stringValue
-        let guestPath = try exchange.attachProject(
+        let guestPath = try await exchange.attachProject(
             name: name,
             hostPath: hostPath.map { URL(fileURLWithPath: $0) })
         return "Attached \u{201C}\(name)\u{201D}. Guest path: \(guestPath)"

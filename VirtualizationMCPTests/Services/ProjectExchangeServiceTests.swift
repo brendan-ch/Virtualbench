@@ -4,13 +4,13 @@ import XCTest
 final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     private var exchange: ProjectExchangeService { ProjectExchangeService(store: store) }
 
-    func testAttachHostPathClonesIntoUploadsAndSymlinksRelatively() throws {
+    func testAttachHostPathClonesIntoUploadsAndSymlinksRelatively() async throws {
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         try "hello".write(to: worktree.appendingPathComponent("README.txt"),
                           atomically: true, encoding: .utf8)
 
-        let guestPath = try exchange.attachProject(name: "worktree", hostPath: worktree)
+        let guestPath = try await exchange.attachProject(name: "worktree", hostPath: worktree)
 
         XCTAssertEqual(guestPath, ProjectExchangeService.guestPath(for: "Projects/worktree"))
         let upload = exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true)
@@ -19,12 +19,17 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         let link = exchange.projectsURL.appendingPathComponent("worktree", isDirectory: true)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path),
                        "../Uploads/worktree")
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: exchange.uploadsURL.appendingPathComponent(".staging-old-x").path))
+        XCTAssertEqual((try FileManager.default.contentsOfDirectory(
+            atPath: exchange.uploadsURL.path)).filter { !$0.hasPrefix(".") },
+            ["worktree"])
     }
 
-    func testAttachUploadedProjectUsesRelativeSymlink() throws {
+    func testAttachUploadedProjectUsesRelativeSymlink() async throws {
         _ = try exchange.uploadProject(name: "demo",
-                                   archiveData: try makeArchive(files: ["demo.swift"]))
-        _ = try exchange.attachProject(name: "demo")
+                                       archiveData: try makeArchive(files: ["demo.swift"]))
+        _ = try await exchange.attachProject(name: "demo")
 
         let link = exchange.projectsURL.appendingPathComponent("demo", isDirectory: true)
         XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path),
@@ -34,11 +39,11 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
             ["demo.swift"])
     }
 
-    func testAttachHostPathInsideUploadsDoesNotCloneIntoItself() throws {
+    func testAttachHostPathInsideUploadsDoesNotCloneIntoItself() async throws {
         _ = try exchange.uploadProject(name: "demo",
-                                   archiveData: try makeArchive(files: ["demo.swift"]))
+                                       archiveData: try makeArchive(files: ["demo.swift"]))
         let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
-        _ = try exchange.attachProject(name: "demo", hostPath: upload)
+        _ = try await exchange.attachProject(name: "demo", hostPath: upload)
 
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: upload.path),
                        ["demo.swift"])
@@ -46,26 +51,52 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
             atPath: exchange.uploadsURL.path).filter { !$0.hasPrefix(".") }, ["demo"])
     }
 
-    func testReattachWithNewHostPathReplacesPreviousUpload() throws {
+    func testAttachUploadsDirectoryAsHostPathThrows() async {
+        do {
+            _ = try await exchange.attachProject(name: "uploads-copy",
+                                                 hostPath: exchange.uploadsURL)
+            XCTFail("attaching a directory that contains the uploads directory should fail")
+        } catch {
+            XCTAssertTrue(error is LibraryError)
+        }
+    }
+
+    func testAttachRegularFileAsHostPathThrows() async throws {
+        try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
+        let file = baseDirectory.appendingPathComponent("not-a-dir.txt")
+        try "x".write(to: file, atomically: true, encoding: .utf8)
+
+        do {
+            _ = try await exchange.attachProject(name: "file", hostPath: file)
+            XCTFail("attaching a regular file should fail")
+        } catch {
+            XCTAssertTrue(error is LibraryError)
+        }
+    }
+
+    func testReattachWithNewHostPathReplacesPreviousUpload() async throws {
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         try "v1".write(to: worktree.appendingPathComponent("version.txt"),
                        atomically: true, encoding: .utf8)
-        _ = try exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
 
         try "v2".write(to: worktree.appendingPathComponent("version.txt"),
                        atomically: true, encoding: .utf8)
-        _ = try exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
 
         let upload = exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true)
         XCTAssertEqual(try String(contentsOf: upload.appendingPathComponent("version.txt"),
                                   encoding: .utf8), "v2")
+        XCTAssertEqual((try FileManager.default.contentsOfDirectory(
+            atPath: exchange.uploadsURL.path)).filter { !$0.hasPrefix(".") },
+            ["worktree"])
     }
 
-    func testDetachRemovesDanglingSymlink() throws {
+    func testDetachRemovesDanglingSymlink() async throws {
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
-        _ = try exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
         try FileManager.default.removeItem(
             at: exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true))
 
@@ -74,20 +105,25 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         XCTAssertEqual(exchange.listProjects(), [])
     }
 
-    func testReattachAfterUploadTargetDeletedSucceeds() throws {
+    func testReattachAfterUploadTargetDeletedSucceeds() async throws {
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
-        _ = try exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
         try FileManager.default.removeItem(
             at: exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true))
 
-        XCTAssertNoThrow(try exchange.attachProject(name: "worktree", hostPath: worktree))
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
         XCTAssertEqual(exchange.listProjects(), ["worktree"])
     }
 
-    func testAttachNonexistentHostPathThrows() {
+    func testAttachNonexistentHostPathThrows() async {
         let missing = baseDirectory.appendingPathComponent("missing", isDirectory: true)
-        XCTAssertThrowsError(try exchange.attachProject(name: "missing", hostPath: missing))
+        do {
+            _ = try await exchange.attachProject(name: "missing", hostPath: missing)
+            XCTFail("attaching a missing directory should fail")
+        } catch {
+            XCTAssertTrue(error is LibraryError)
+        }
     }
 
     func testDetachUnknownNameThrows() {
@@ -96,9 +132,9 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
 
     func testUploadProjectMaterializesArchiveAndReplacesPrevious() throws {
         _ = try exchange.uploadProject(name: "demo",
-                                   archiveData: try makeArchive(files: ["a.swift"]))
+                                       archiveData: try makeArchive(files: ["a.swift"]))
         _ = try exchange.uploadProject(name: "demo",
-                                   archiveData: try makeArchive(files: ["b.swift"]))
+                                       archiveData: try makeArchive(files: ["b.swift"]))
 
         let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: upload.path),
