@@ -165,12 +165,17 @@ nonisolated enum RFBProtocol {
                   Int(rect.y) + Int(rect.height) <= Int(height),
                   rect.pixels.count >= Int(rect.width) * Int(rect.height) * format.bytesPerPixel
             else { return nil }
+            let pixels = [UInt8](rect.pixels)
+            let bytesPerPixel = format.bytesPerPixel
             for row in 0..<Int(rect.height) {
                 for column in 0..<Int(rect.width) {
-                    let pixelOffset = (row * Int(rect.width) + column) * format.bytesPerPixel
-                    let pixelStart = rect.pixels.startIndex + pixelOffset
-                    let value = pixelValue(rect.pixels.subdata(
-                        in: pixelStart..<pixelStart + format.bytesPerPixel), bigEndian: format.bigEndian)
+                    let pixelOffset = (row * Int(rect.width) + column) * bytesPerPixel
+                    var value: UInt32 = 0
+                    for byteIndex in 0..<bytesPerPixel {
+                        let byte = UInt32(pixels[pixelOffset + byteIndex])
+                        value = format.bigEndian ? (value << 8) | byte
+                                                 : value | (byte << (8 * UInt32(byteIndex)))
+                    }
                     let destination = ((Int(rect.y) + row) * Int(width)
                                        + Int(rect.x) + column) * 4
                     frame[destination] = channel(value, UInt32(format.redShift), maxChannel[0])
@@ -181,15 +186,6 @@ nonisolated enum RFBProtocol {
             }
         }
         return Data(frame)
-    }
-
-    nonisolated private static func pixelValue(_ bytes: Data, bigEndian: Bool) -> UInt32 {
-        var value: UInt32 = 0
-        for index in 0..<bytes.count {
-            let byte = UInt32(bytes[bytes.startIndex + index])
-            value = bigEndian ? (value << 8) | byte : value | (byte << (8 * UInt32(index)))
-        }
-        return value
     }
 
     nonisolated private static func channel(_ value: UInt32, _ shift: UInt32, _ max: UInt32) -> UInt8 {

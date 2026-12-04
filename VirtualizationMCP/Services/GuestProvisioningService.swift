@@ -127,13 +127,15 @@ final class GuestProvisioningService {
         for step in steps {
             if Task.isCancelled { return }
             if let probe = try? await run(step.check, elevated: step.requiresElevation,
-                                          state: state, keys: keys, password: password),
-               probe.exitCode == 0 {
-                if !record.completed.contains(step.id) {
-                    record = Self.completing(record, stepID: step.id)
-                    persist(record, for: stateID)
+                                          state: state, keys: keys, password: password) {
+                if Task.isCancelled { return }
+                if probe.exitCode == 0 {
+                    if !record.completed.contains(step.id) {
+                        record = Self.completing(record, stepID: step.id)
+                        persist(record, for: stateID)
+                    }
+                    continue
                 }
-                continue
             }
             var lastReason = "probe failed"
             for _ in 1...Self.stepAttempts {
@@ -141,6 +143,7 @@ final class GuestProvisioningService {
                 do {
                     let result = try await run(step.command, elevated: step.requiresElevation,
                                               state: state, keys: keys, password: password)
+                    if Task.isCancelled { return }
                     if result.exitCode == 0 {
                         record = Self.completing(record, stepID: step.id)
                         persist(record, for: stateID)

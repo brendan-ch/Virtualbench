@@ -230,7 +230,12 @@ final class MCPService {
             !record.completed.contains($0) && record.failed[$0] == nil
         }
         entry["pending"] = .array(pending.map { .string($0) })
-        if record.failed.isEmpty {
+        if record.version != GuestProvisioningSteps.flavorVersion {
+            entry["status"] = .string("stale")
+            entry["note"] = .string(
+                "Recorded against step-definition version \(record.version); the next start "
+                    + "re-runs every step against version \(GuestProvisioningSteps.flavorVersion).")
+        } else if record.failed.isEmpty {
             entry["status"] = .string("complete")
         } else {
             entry["status"] = .string("failed")

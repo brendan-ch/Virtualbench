@@ -53,6 +53,24 @@ DONE WHEN:
   uploaded project to the Exchange root via symlinks without copying files
   (verified over the wire; guest sees `/Volumes/vmex/Projects/<name>`).
 
+### Goal 3 — Guest permissions & post-setup provisioning (design: `docs/PERMISSIONS-DESIGN.md`)
+DONE WHEN:
+- [ ] **The decisive test:** on a freshly provisioned state, the reworked
+  `screenshot` tool captures the guest's screen over the guest's Screen
+  Sharing — no host window, no guest TCC, no manual in-guest steps. The
+  SSH `screencapture` path and its `tccHint` are retired.
+- [ ] After starting a provisioned state, the four steps converge without any
+  user action; the catalog records completion; a second start re-runs
+  nothing (probes only).
+- [ ] A deliberately broken step (e.g. unreachable SSH) retries, then logs to
+  `ErrorLogService` (visible in Settings → Debug) and is reported by
+  `provisioning_status`; the next successful start self-heals it.
+- [ ] Over MCP: `ssh_run` works with key auth on a fresh state (step 1
+  landed).
+- [x] Unit tests cover each step's `command()` and `check()` strings, the
+  record bookkeeping, and the RFB wire-protocol pieces.
+- [ ] macOS < 27 states report "not provisionable", not failed.
+
 ## On-disk layout
 
 ```

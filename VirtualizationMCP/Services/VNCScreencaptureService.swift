@@ -55,7 +55,8 @@ nonisolated enum VNCScreencaptureService {
     nonisolated static func capturePNG(host: String,
                                        password: String,
                                        timeoutSeconds: Int = defaultTimeoutSeconds) throws -> Data {
-        let fd = try openSocket(host: host, timeoutSeconds: timeoutSeconds)
+        let clampedTimeout = min(max(timeoutSeconds, 1), 900)
+        let fd = try openSocket(host: host, timeoutSeconds: clampedTimeout)
         defer { close(fd) }
 
         let greeting = try readExactly(fd, count: 12)
@@ -145,7 +146,6 @@ nonisolated enum VNCScreencaptureService {
             case 1:
                 _ = try readExactly(fd, count: 3)
                 let entries = u16([UInt8](try readExactly(fd, count: 2)))
-                _ = try readExactly(fd, count: 2)
                 _ = try readExactly(fd, count: Int(entries) * 6)
             case 2:
                 continue

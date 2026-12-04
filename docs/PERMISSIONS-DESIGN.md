@@ -1,10 +1,11 @@
 # Guest permissions & post-setup provisioning — design
 
-Status: design, agreed 2026-12-03, not yet implemented. References updated to
+Status: design, agreed 2026-12-03. The step system and the screenshot
+rework are implemented on `feat/permissions-system` (unit-tested; see
+Goal 3 in `docs/GOALS.md`); the remaining exit criteria need runtime
+verification against a real macOS 27 guest. References updated to
 the role-based source layout (`Services/`, `Stores/`, `Helpers/`,
 `Entities/`). Decisions are marked **DECIDED**; everything else is context.
-When implementation starts, fold the exit criteria at the end into
-`docs/GOALS.md` as a new goal.
 
 ## Problem
 
@@ -177,6 +178,6 @@ DONE WHEN:
       `provisioning_status`; the next successful start self-heals it.
 - [ ] Over MCP: `ssh_run` works with key auth on a fresh state (step 1
       landed).
-- [ ] Unit tests cover each step's `command()` and `check()` strings and the
-      retry/persistence bookkeeping.
+- [x] Unit tests cover each step's `command()` and `check()` strings, the
+      record bookkeeping, and the RFB wire-protocol pieces.
 - [ ] macOS < 27 states report "not provisionable", not failed.
