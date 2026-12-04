@@ -22,6 +22,13 @@ enum GuestProvisioningSteps {
 
     static let allIDs = ["ssh-key", "sudo-drop-in", "screen-sharing", "session-hygiene"]
 
+    /// The legacy VNC password derived from the managed guest password: both
+    /// the provisioning step that installs it and the host-side capture that
+    /// authenticates with it use this one derivation.
+    static func legacyVNCPassword(managedPassword: String) -> String {
+        String(managedPassword.prefix(8))
+    }
+
     /// Human-readable guidance appended to a failed step's status entry.
     static func hint(for stepID: String) -> String {
         switch stepID {

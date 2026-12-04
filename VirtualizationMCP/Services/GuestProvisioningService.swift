@@ -111,9 +111,11 @@ final class GuestProvisioningService {
             return
         }
 
-        let steps = GuestProvisioningSteps.all(publicKey: publicKey,
-                                              guestUsername: GuestCredentialsStore.guestUsername,
-                                              vncPassword: String(password.prefix(8)))
+        let steps = GuestProvisioningSteps.all(
+            publicKey: publicKey,
+            guestUsername: GuestCredentialsStore.guestUsername,
+            vncPassword: GuestProvisioningSteps.legacyVNCPassword(
+                managedPassword: password))
         var record: ProvisioningEntity
         if let existing = state.provisioning,
            existing.version == GuestProvisioningSteps.flavorVersion {
