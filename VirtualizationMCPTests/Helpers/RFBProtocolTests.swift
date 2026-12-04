@@ -39,6 +39,21 @@ final class RFBProtocolTests: XCTestCase {
         XCTAssertNotEqual(first, otherPassword)
     }
 
+    func testDESAuthVariantsDeriveDistinctKeysAndRoundTrip() throws {
+        let challenge = Data((0..<16).map { UInt8(($0 &* 41) % 256) })
+        let spec = try XCTUnwrap(RFBProtocol.challengeResponse(
+            challenge: challenge, password: "enYoXYSH"))
+        let rawKey = try XCTUnwrap(RFBProtocol.challengeResponse(
+            challenge: challenge, password: "enYoXYSH", variant: .rawKeyEncrypt))
+        XCTAssertNotEqual(spec, rawKey)
+        XCTAssertEqual(RFBProtocol.vncDESKey(password: "enYoXYSH", bitReversed: false),
+                       Array("enYoXYSH".utf8))
+
+        let roundTrip = try XCTUnwrap(RFBProtocol.challengeResponse(
+            challenge: spec, password: "enYoXYSH", variant: .bitReversedDecrypt))
+        XCTAssertEqual(roundTrip, challenge)
+    }
+
     func testClientInitRequestsASharedSession() {
         XCTAssertEqual([UInt8](RFBProtocol.clientInit()), [1])
     }

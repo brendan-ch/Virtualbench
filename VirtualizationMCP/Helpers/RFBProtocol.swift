@@ -10,22 +10,59 @@ nonisolated enum RFBProtocol {
 
     // MARK: - Security
 
-    /// The legacy-VNC key: the password's first 8 bytes, zero-padded, each
-    /// byte bit-reversed per the RFB spec's key-reading order.
-    nonisolated static func vncDESKey(password: String) -> [UInt8] {
-        var bytes = Array(password.utf8.prefix(8))
-        bytes.append(contentsOf: [UInt8](repeating: 0, count: 8 - bytes.count))
-        return bytes.map(reverseBits)
+    /// The legacy-VNC auth derivation for the DES exchange. The RFB spec
+    /// form comes first; the remaining variants cover servers whose
+    /// implementation deviates — macOS 27's screensharing daemon rejects
+    /// the spec-correct response while still offering legacy VNC.
+    nonisolated enum DESAuthVariant: CaseIterable {
+        case specBitReversedEncrypt
+        case rawKeyEncrypt
+        case bitReversedDecrypt
+        case rawKeyDecrypt
+
+        var keyUsesBitReversal: Bool {
+            switch self {
+            case .specBitReversedEncrypt, .bitReversedDecrypt: return true
+            case .rawKeyEncrypt, .rawKeyDecrypt: return false
+            }
+        }
+
+        var decrypts: Bool {
+            switch self {
+            case .bitReversedDecrypt, .rawKeyDecrypt: return true
+            case .specBitReversedEncrypt, .rawKeyEncrypt: return false
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .specBitReversedEncrypt: return "spec-bit-reversed-encrypt"
+            case .rawKeyEncrypt: return "raw-key-encrypt"
+            case .bitReversedDecrypt: return "bit-reversed-decrypt"
+            case .rawKeyDecrypt: return "raw-key-decrypt"
+            }
+        }
     }
 
-    /// The 16-byte challenge encrypted with DES in ECB mode under the VNC key.
-    nonisolated static func challengeResponse(challenge: Data, password: String) -> Data? {
-        let key = vncDESKey(password: password)
+    /// The legacy-VNC key: the password's first 8 bytes, zero-padded, each
+    /// byte bit-reversed per the RFB spec's key-reading order.
+    nonisolated static func vncDESKey(password: String, bitReversed: Bool = true) -> [UInt8] {
+        var bytes = Array(password.utf8.prefix(8))
+        bytes.append(contentsOf: [UInt8](repeating: 0, count: 8 - bytes.count))
+        return bitReversed ? bytes.map(reverseBits) : bytes
+    }
+
+    /// The 16-byte challenge passed through DES in ECB mode under the VNC key.
+    nonisolated static func challengeResponse(challenge: Data,
+                                              password: String,
+                                              variant: DESAuthVariant = .specBitReversedEncrypt) -> Data? {
+        let key = vncDESKey(password: password, bitReversed: variant.keyUsesBitReversal)
         let plain = [UInt8](challenge)
         guard plain.count % 8 == 0 else { return nil }
         var out = [UInt8](repeating: 0, count: plain.count)
         var moved = 0
-        let status = CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmDES), 0,
+        let operation = variant.decrypts ? CCOperation(kCCDecrypt) : CCOperation(kCCEncrypt)
+        let status = CCCrypt(operation, CCAlgorithm(kCCAlgorithmDES), 0,
                              key, kCCKeySizeDES,
                              nil,
                              plain, plain.count,

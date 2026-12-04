@@ -51,40 +51,29 @@ nonisolated enum VNCScreencaptureService {
     static let defaultTimeoutSeconds: Int = 20
 
     /// One-shot capture: handshake, legacy-VNC auth, full raw framebuffer,
-    /// PNG encode. Returns PNG bytes.
+    /// PNG encode. Returns PNG bytes. Authentication climbs the DES-variant
+    /// ladder, one fresh connection per derivation, so standard servers are
+    /// satisfied by the first (spec) attempt.
     nonisolated static func capturePNG(host: String,
                                        password: String,
                                        timeoutSeconds: Int = defaultTimeoutSeconds) throws -> Data {
         let clampedTimeout = min(max(timeoutSeconds, 1), 900)
-        let fd = try openSocket(host: host, timeoutSeconds: clampedTimeout)
-        defer { close(fd) }
-
-        let greeting = try readExactly(fd, count: 12)
-        guard String(data: greeting, encoding: .ascii)?.hasPrefix("RFB ") == true else {
-            throw CaptureError.handshake("not an RFB server")
+        var fd: Int32 = -1
+        for variant in RFBProtocol.DESAuthVariant.allCases {
+            do {
+                fd = try openAuthenticatedSocket(host: host,
+                                                 password: password,
+                                                 timeoutSeconds: clampedTimeout,
+                                                 variant: variant)
+                break
+            } catch CaptureError.authenticationFailed {
+                continue
+            }
         }
-        try sendAll(fd, Data(RFBProtocol.versionString.utf8))
-
-        let typeCount = [UInt8](try readExactly(fd, count: 1))[0]
-        guard typeCount > 0 else {
-            throw CaptureError.handshake(
-                failureReason(fd) ?? "the server rejected the connection")
-        }
-        let offeredTypes = [UInt8](try readExactly(fd, count: Int(typeCount)))
-        guard offeredTypes.contains(2) else {
-            throw CaptureError.noLegacyVNC
-        }
-        try sendAll(fd, Data([2]))
-
-        let challenge = try readExactly(fd, count: 16)
-        guard let response = RFBProtocol.challengeResponse(challenge: challenge, password: password) else {
-            throw CaptureError.protocolError("could not compute the VNC challenge response")
-        }
-        try sendAll(fd, response)
-        let securityResult = u32([UInt8](try readExactly(fd, count: 4)))
-        guard securityResult == 0 else {
+        guard fd >= 0 else {
             throw CaptureError.authenticationFailed
         }
+        defer { close(fd) }
 
         try sendAll(fd, RFBProtocol.clientInit())
         let serverInit = try readExactly(fd, count: 24)
@@ -111,6 +100,54 @@ nonisolated enum VNCScreencaptureService {
             throw CaptureError.unsupportedPixelFormat
         }
         return try pngData(width: Int(server.width), height: Int(server.height), rgba: rgba)
+    }
+
+    /// Connects, handshakes, and authenticates one legacy-VNC exchange;
+    /// returns the open authenticated socket. An auth rejection closes the
+    /// socket and throws so the ladder can retry with the next derivation.
+    nonisolated private static func openAuthenticatedSocket(host: String,
+                                                            password: String,
+                                                            timeoutSeconds: Int,
+                                                            variant: RFBProtocol.DESAuthVariant) throws -> Int32 {
+        let fd = try openSocket(host: host, timeoutSeconds: timeoutSeconds)
+        do {
+            let greeting = try readExactly(fd, count: 12)
+            guard String(data: greeting, encoding: .ascii)?.hasPrefix("RFB ") == true else {
+                throw CaptureError.handshake("not an RFB server")
+            }
+            try sendAll(fd, Data(RFBProtocol.versionString.utf8))
+
+            let typeCount = [UInt8](try readExactly(fd, count: 1))[0]
+            guard typeCount > 0 else {
+                throw CaptureError.handshake(
+                    failureReason(fd) ?? "the server rejected the connection")
+            }
+            let offeredTypes = [UInt8](try readExactly(fd, count: Int(typeCount)))
+            guard offeredTypes.contains(2) else {
+                throw CaptureError.noLegacyVNC
+            }
+            try sendAll(fd, Data([2]))
+
+            let challenge = try readExactly(fd, count: 16)
+            guard let response = RFBProtocol.challengeResponse(challenge: challenge,
+                                                               password: password,
+                                                               variant: variant) else {
+                throw CaptureError.protocolError("could not compute the VNC challenge response")
+            }
+            try sendAll(fd, response)
+            let securityResult = u32([UInt8](try readExactly(fd, count: 4)))
+            guard securityResult == 0 else {
+                NSLog("VirtualizationMCP: VNC auth rejected (variant %@) — challenge=%@ response=%@",
+                      variant.name,
+                      challenge.map { String(format: "%02x", $0) }.joined(),
+                      response.map { String(format: "%02x", $0) }.joined())
+                throw CaptureError.authenticationFailed
+            }
+            return fd
+        } catch {
+            close(fd)
+            throw error
+        }
     }
 
     /// Reads one complete FramebufferUpdate (raw rectangles only), skipping
