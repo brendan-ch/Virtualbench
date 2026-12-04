@@ -48,6 +48,10 @@ final class MCPServerService: ObservableObject {
     }
 
     func stop() {
+        // Detach the handler before cancelling: the stale `.cancelled` callback
+        // otherwise races a restarted listener's `.ready` on the main actor and
+        // can leave the service reporting "not running" while it is.
+        listener?.stateUpdateHandler = nil
         listener?.cancel()
         listener = nil
         isRunning = false
