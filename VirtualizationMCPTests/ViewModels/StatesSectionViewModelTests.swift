@@ -3,8 +3,20 @@ import XCTest
 
 @MainActor
 final class StatesSectionViewModelTests: LibraryStoreTestCase {
+    private var manager: VMManagerService!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        manager = VMManagerService(library: store)
+    }
+
+    override func tearDown() async throws {
+        manager = nil
+        try await super.tearDown()
+    }
+
     private func makeModel() -> StatesSectionView.ViewModel {
-        StatesSectionView.ViewModel(library: store)
+        StatesSectionView.ViewModel(library: store, vmManager: manager)
     }
 
     private func makeState() throws -> VMStateEntity {
@@ -23,6 +35,19 @@ final class StatesSectionViewModelTests: LibraryStoreTestCase {
 
         try store.renameState(state.id, to: "Renamed")
         XCTAssertEqual(model.states.first?.name, "Renamed")
+    }
+
+    func testRunStateMirrorDrivesIsRunning() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        XCTAssertFalse(model.isRunning(state.id))
+
+        manager.runStates[state.id] = .running
+        XCTAssertTrue(model.isRunning(state.id))
+
+        manager.runStates[state.id] = .idle
+        XCTAssertFalse(model.isRunning(state.id))
     }
 
     func testCreateAndEditSheetTargetsRoundTrip() throws {

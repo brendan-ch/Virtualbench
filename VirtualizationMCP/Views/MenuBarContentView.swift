@@ -183,7 +183,7 @@ extension MenuBarContentView {
             activeInstall = library.activeInstall
             isRunning = server.isRunning
             boundAddress = server.boundAddress
-            runStates = vmManager.controllers.mapValues(\.runState)
+            runStates = vmManager.runStates
             library.$library
                 .sink { [weak self] catalog in
                     self?.images = catalog.images
@@ -199,10 +199,8 @@ extension MenuBarContentView {
             server.$boundAddress
                 .sink { [weak self] in self?.boundAddress = $0 }
                 .store(in: &cancellables)
-            vmManager.$controllers
-                .sink { [weak self] controllers in
-                    self?.runStates = controllers.mapValues(\.runState)
-                }
+            vmManager.$runStates
+                .sink { [weak self] in self?.runStates = $0 }
                 .store(in: &cancellables)
         }
 

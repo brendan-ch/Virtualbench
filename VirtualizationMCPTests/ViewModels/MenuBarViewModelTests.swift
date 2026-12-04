@@ -43,6 +43,28 @@ final class MenuBarViewModelTests: LibraryStoreTestCase {
             "MCP Server stopped")
     }
 
+    func testRunStatesMirrorDrivesRowStatus() throws {
+        let image = try makeImage()
+        let state = try store.createState(fromImage: image.id, name: "menu-bar",
+                                          cpuCount: 2, memorySizeBytes: 2_147_483_648)
+        let manager = VMManagerService(library: store)
+        let exchange = ProjectExchangeService(store: store)
+        let settings = MCPServerSettingsStore(
+            defaults: UserDefaults(suiteName: "MenuBarViewModelTests") ?? .standard)
+        let server = MCPServerService(library: store, vmManager: manager,
+                                      exchange: exchange, settings: settings)
+        let model = MenuBarContentView.ViewModel(library: store, vmManager: manager,
+                                                server: server)
+
+        XCTAssertEqual(model.runState(for: state.id), .idle)
+
+        manager.runStates[state.id] = .starting
+        XCTAssertEqual(model.runState(for: state.id), .starting)
+
+        manager.runStates[state.id] = .running
+        XCTAssertEqual(model.runState(for: state.id), .running)
+    }
+
     func testSubtitleVariants() {
         let base = VMStateEntity(name: "s", imageID: UUID(), cpuCount: 4,
                                  memorySizeBytes: 8_589_934_592,

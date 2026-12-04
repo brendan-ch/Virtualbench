@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ManagerView: View {
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var vmManager: VMManagerService
     @State private var section: Section = .images
 
     enum Section: String, CaseIterable, Identifiable {
@@ -14,7 +15,7 @@ struct ManagerView: View {
             ImagesSectionView(library: library)
                 .tabItem { Label("Images", systemImage: "opticaldisc") }
                 .tag(Section.images)
-            StatesSectionView(library: library)
+            StatesSectionView(library: library, vmManager: vmManager)
                 .tabItem { Label("States", systemImage: "cpu") }
                 .tag(Section.states)
         }
@@ -23,8 +24,10 @@ struct ManagerView: View {
 }
 
 #Preview("Manager") {
+    let library = previewLibrary()
     ManagerView()
-        .environmentObject(previewLibrary())
+        .environmentObject(library)
+        .environmentObject(VMManagerService(library: library))
         .frame(width: 780, height: 560)
 }
 
