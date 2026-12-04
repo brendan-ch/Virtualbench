@@ -66,6 +66,12 @@ A freshly installed state is SSH-reachable but not automation-ready:
   proven. No host windows, no host input events, no host TCC, no guest TCC.
   Coexists with the optional display window (`Views/VMDisplayWindowView.swift`,
   same auto-logged-in console session).
+  **Status (2026-12-04):** capture is implemented and its RFB client is
+  byte-verified, but macOS 27.2's screensharing daemon rejects legacy VNC
+  password authentication outright (all four DES derivations, with
+  correct password stores and service configs proven). See
+  `docs/HANDOFF-screen-capture.md` for the evidence chain and the
+  Apple-DH auth follow-up that replaces this tier's auth on 27.x.
 - **Tier 3 — SIP-off image flavor** (opt-in, future): image-level
   `csrutil disable` during install + first-boot `TCC.db` writes for guests
   that are disposable CI scaffolding. Never the default: it breaks guest
