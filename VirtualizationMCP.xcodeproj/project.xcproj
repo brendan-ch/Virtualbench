@@ -13,12 +13,14 @@
   "files": [
     { "kind": "folder", "path": "VirtualizationMCP", "target-membership": [ "VirtualizationMCP", "VirtualizationMCPTests" ] },
     { "kind": "folder", "path": "VirtualizationMCPTests", "target-membership": [ "VirtualizationMCPTests" ] },
+    { "kind": "folder", "path": "VMCPAskpass", "target-membership": [ "VMCPAskpass" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/VirtualizationMCP.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/VirtualizationMCPTests.xctest", "id": "000000000000000000000121", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/VMCPAskpass", "id": "20EF191B30C378A100959139", "type": "compiled.mach-o.executable", "index": false, "target-membership": [ { "build-phase": "VirtualizationMCP/copy/Embed Helper Tools", "code-sign-on-copy": true } ] },
       ],
     },
   ],
@@ -28,10 +30,18 @@
       "id": "000000000000000100000000",
       "product": "Products/VirtualizationMCP.app",
       "product-type": "application",
+      "dependencies": [
+        "VMCPAskpass",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Helper Tools",
+          "bundle-base-path": "executables-directory",
+        },
       ],
       "build-settings": {
         "CODE_SIGN_ENTITLEMENTS": "VirtualizationMCP/VirtualizationMCP.entitlements",
@@ -101,6 +111,35 @@
         "SUPPORTED_PLATFORMS": "macosx",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "SWIFT_VERSION": "5.0",
+      },
+    }, {
+      "name": "VMCPAskpass",
+      "id": "20EF191A30C378A100959139",
+      "product": "Products/VMCPAskpass",
+      "product-type": "tool",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        {
+          "kind": "copy",
+          "name": "Copy Files",
+          "relative-path": "/usr/share/man/man1/",
+          "scope": "install",
+        },
+      ],
+      "build-settings": {
+        "CODE_SIGN_ENTITLEMENTS": "VMCPAskpass/VMCPAskpass.entitlements",
+        "CODE_SIGN_INJECT_BASE_ENTITLEMENTS": "NO",
+        "CODE_SIGN_STYLE": "Automatic",
+        "DEVELOPMENT_TEAM": "4A9XHUS87Q",
+        "OTHER_CODE_SIGN_FLAGS": "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.brendanchen.VirtualizationMCP.VMCPAskpass",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "macosx",
+        "SKIP_INSTALL": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
       },
     },
@@ -176,5 +215,5 @@
     "XROS_DEPLOYMENT_TARGET": "27.2",
   },
   "last-upgrade": "27.0",
-  "last-swift-update": "27.0",
+  "last-swift-update": "27.2",
 }

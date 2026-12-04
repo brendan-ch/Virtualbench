@@ -35,7 +35,10 @@ final class SSHKeyStore {
     }
 
     /// Loads (or creates) the keypair and returns the connection material.
-    /// `password` selects whether an askpass helper script is materialized.
+    /// `password` selects whether an askpass helper is used: the compiled
+    /// helper embedded in the app bundle when present (the App Sandbox
+    /// forbids exec of app-written scripts), otherwise a generated script
+    /// for unsandboxed contexts.
     func ensureKeyMaterial(password: String?) throws -> SSHKeyMaterial {
         let base = try ensureKeyPair()
         var material = SSHKeyMaterial(privateKeyURL: base.privateKeyURL,
@@ -43,9 +46,19 @@ final class SSHKeyStore {
                                       knownHostsURL: knownHostsURL(),
                                       askpassURL: nil)
         if password != nil {
-            material.askpassURL = try writeAskpassScript()
+            material.askpassURL = try Self.bundledAskpassURL() ?? writeAskpassScript()
         }
         return material
+    }
+
+    /// The program OpenSSH execs as `SSH_ASKPASS` must be a real executable
+    /// the App Sandbox permits: the compiled helper in the app bundle's
+    /// MacOS directory, never a script written into the container.
+    nonisolated static func bundledAskpassURL(executableURL: URL? = Bundle.main.executableURL) -> URL? {
+        guard let executableURL else { return nil }
+        let url = executableURL.deletingLastPathComponent()
+            .appendingPathComponent("VMCPAskpass")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     /// The public key body, creating the keypair on first use.
