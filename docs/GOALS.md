@@ -53,6 +53,35 @@ DONE WHEN:
   uploaded project to the Exchange root via symlinks without copying files
   (verified over the wire; guest sees `/Volumes/vmex/Projects/<name>`).
 
+### Goal 3 — Event log + agent-debuggable MCP tooling
+
+The in-memory debug log stops being error-only: it records what is happening
+with the VMs (lifecycle events, delegate callbacks, leases, MCP activity), and
+agents can read it through a new MCP tool so they can debug themselves.
+
+DONE WHEN:
+- [ ] `ErrorLogService` is renamed `EventLogService`; entries carry a level
+  (`info` / `warning` / `error`) and an optional state ID; the ring capacity is
+  raised well above the old 200 entries; a redaction helper keeps passwords and
+  `archive_base64` blobs out of logged text.
+- [ ] VM lifecycle events are logged: start attempt with a config summary
+  (CPU/RAM/extra disks/saved-state presence), boot-vs-restore choice, restore
+  fallback to fresh boot, pause/save/resume outcomes, `requestStop` /
+  `forceStop`, guest-shutdown attempt results, and the stop outcome
+  (`guestShutdown` / `forced` / `stopRequested`).
+- [ ] VZ delegate callbacks are logged: state transitions, `guestDidStop`,
+  `didStopWithError`, and the previously-swallowed network-device disconnect.
+- [ ] Session lease begin/end and every MCP `tools/call` (tool name, sanitized
+  arguments, outcome) are logged, along with server listener/connection events.
+- [ ] NSLog-only failure fallbacks (`LibraryStore` corrupt-catalog quarantine,
+  metadata write failures, `SSHKeyStore` key mirroring) become log entries.
+- [ ] A new MCP tool `read_log` (filters: `level`, `component`, `since`, 
+  `limit`; default tail of ~100 entries) returns entries as JSON with ISO
+  timestamps; verified over `tools/list` + `tools/call`.
+- [ ] The settings Debug tab renders a level badge per entry; Clear keeps
+  working.
+- [ ] `xcodebuild build` succeeds and unit tests pass.
+
 ## On-disk layout
 
 ```
