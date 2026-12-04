@@ -286,14 +286,19 @@ final class LibraryStore: ObservableObject {
     /// Bridges a URLSession download task into async/await: forwards progress
     /// to a MainActor callback and yields the (moved) temporary file URL on
     /// completion. All state is guarded by `lock` because the delegate methods
-    /// run on the session's queue.
-    private final class RestoreImageDownloadDelegate: NSObject, URLSessionDownloadDelegate,
+    /// run on the session's queue. Progress forwards are throttled to UI
+    /// cadence: Apple's CDN fires `didWriteData` hundreds of times per second,
+    /// and each forward becomes a MainActor task plus a `@Published` mutation,
+    /// which floods the UI for the whole multi-gigabyte download otherwise.
+    final class RestoreImageDownloadDelegate: NSObject, URLSessionDownloadDelegate,
                                                        @unchecked Sendable {
         nonisolated private let onProgress: @MainActor @Sendable (Int64, Int64) -> Void
         nonisolated private let lock = NSLock()
         nonisolated(unsafe) private var downloadedFile: URL?
         nonisolated(unsafe) private var result: Result<URL, Error>?
         nonisolated(unsafe) private var continuation: CheckedContinuation<URL, Error>?
+        nonisolated(unsafe) private var lastProgressForwardNs: UInt64 = 0
+        nonisolated private static let minimumProgressIntervalNs: UInt64 = 50_000_000
 
         nonisolated init(onProgress: @escaping @MainActor @Sendable (Int64, Int64) -> Void) {
             self.onProgress = onProgress
@@ -315,6 +320,12 @@ final class LibraryStore: ObservableObject {
                                     didWriteData bytesWritten: Int64,
                                     totalBytesWritten: Int64,
                                     totalBytesExpectedToWrite: Int64) {
+            lock.lock()
+            let nowNs = DispatchTime.now().uptimeNanoseconds
+            let forward = nowNs >= lastProgressForwardNs &+ Self.minimumProgressIntervalNs
+            if forward { lastProgressForwardNs = nowNs }
+            lock.unlock()
+            guard forward else { return }
             let progress = onProgress
             Task { @MainActor in
                 progress(totalBytesWritten, totalBytesExpectedToWrite)
