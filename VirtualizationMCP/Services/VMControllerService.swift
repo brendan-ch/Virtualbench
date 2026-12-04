@@ -52,6 +52,15 @@ final class VMControllerService: NSObject {
         guard !runState.isActive else {
             throw LibraryError.stateBusy(state.id, reason: "VM is already running or transitioning")
         }
+        EventLogService.shared.log(
+            "Virtualization",
+            "Start requested for state \u{201C}\(state.name)\u{201D}: "
+                + "\(state.cpuCount) CPU(s), \(state.memorySizeBytes) bytes memory, "
+                + "\(state.extraDisks.count) extra disk(s), "
+                + (state.savedStateFileName == nil
+                    ? "no saved machine state"
+                    : "saved machine state present"),
+            stateID: state.id)
         runState = .starting
         do {
             let configuration = try await VMConfigurationBuilder.build(image: image,
@@ -68,6 +77,8 @@ final class VMControllerService: NSObject {
                        .appendingPathComponent(savedFileName).path) {
                 try await restore(machine: machine, state: state, image: image)
             } else {
+                EventLogService.shared.log("Virtualization", "Booting fresh",
+                                           stateID: state.id)
                 try await boot(machine: machine, image: image)
             }
             if runState == .starting {
@@ -76,6 +87,9 @@ final class VMControllerService: NSObject {
         } catch {
             runState = .idle
             machine = nil
+            EventLogService.shared.log("Virtualization",
+                                "Start failed: \(error.localizedDescription)",
+                                level: .error, stateID: state.id)
             throw error
         }
     }
@@ -100,6 +114,9 @@ final class VMControllerService: NSObject {
             // Provisioning is best-effort: older SDKs, invalid credentials, or
             // unsupported guests just boot unprovisioned.
             NSLog("VirtualizationMCP: guest provisioning unavailable: \(error)")
+            EventLogService.shared.log("Virtualization",
+                                "Guest provisioning unavailable: \(error.localizedDescription)",
+                                level: .warning)
         }
         let startError: (any Error)? = await withCheckedContinuation { continuation in
             machine.start(options: startOptions) { error in
@@ -115,6 +132,9 @@ final class VMControllerService: NSObject {
         guard let store else { return }
         let savedURL = store.stateDirectory(state.id)
             .appendingPathComponent(state.savedStateFileName ?? "saved.vzvmsave")
+        EventLogService.shared.log("Virtualization",
+                            "Restoring saved machine state from \(savedURL.lastPathComponent)",
+                            stateID: state.id)
         let restored: Bool = await withCheckedContinuation { continuation in
             machine.restoreMachineStateFrom(url: savedURL) { error in
                 continuation.resume(returning: error == nil)
@@ -140,19 +160,24 @@ final class VMControllerService: NSObject {
                 self.machine = nil
                 manager?.controllerDidStop(stateID: stateID)
                 runState = .error("Resume after restore failed: \(error.localizedDescription)")
-                ErrorLogService.shared.log("Virtualization",
-                                    "Resume after restore failed: \(error.localizedDescription)")
+                EventLogService.shared.log("Virtualization",
+                                    "Resume after restore failed: \(error.localizedDescription)",
+                                    level: .error, stateID: state.id)
                 throw LibraryError.stateBusy(state.id,
                                              reason: "resume after restore failed: \(error.localizedDescription)")
             }
         } else {
             // The saved state no longer matches the disk; boot fresh instead.
+            EventLogService.shared.log("Virtualization",
+                                "Restore failed; falling back to a fresh boot",
+                                level: .warning, stateID: state.id)
             do {
                 try await boot(machine: machine, image: image)
             } catch {
                 runState = .error("Boot after failed restore: \(error.localizedDescription)")
-                ErrorLogService.shared.log("Virtualization",
-                                    "Boot after failed restore: \(error.localizedDescription)")
+                EventLogService.shared.log("Virtualization",
+                                    "Boot after failed restore: \(error.localizedDescription)",
+                                    level: .error, stateID: state.id)
             }
         }
         store.discardSavedMachineState(stateID: state.id)
@@ -167,6 +192,7 @@ final class VMControllerService: NSObject {
         runState = .stopping
         do {
             try machine.requestStop()
+            EventLogService.shared.log("Virtualization", "Stop requested", stateID: stateID)
         } catch {
             runState = .running
             throw LibraryError.stateBusy(stateID, reason: "Guest cannot be asked to stop: \(error.localizedDescription)")
@@ -181,6 +207,7 @@ final class VMControllerService: NSObject {
         }
         let previousState = runState
         runState = .stopping
+        EventLogService.shared.log("Virtualization", "Force stop requested", stateID: stateID)
         do {
             try await withCheckedThrowingContinuation { continuation in
                 machine.stop { error in
@@ -207,6 +234,7 @@ final class VMControllerService: NSObject {
         }
         guard let store else { return }
 
+        EventLogService.shared.log("Virtualization", "Saving machine state", stateID: stateID)
         do {
             try await withCheckedThrowingContinuation { continuation in
                 machine.pause { result in
@@ -230,9 +258,14 @@ final class VMControllerService: NSObject {
             try store.setSavedMachineState(stateID, fileName: "saved.vzvmsave")
             try await resume()
             runState = .running
+            EventLogService.shared.log("Virtualization",
+                                "Machine state saved to saved.vzvmsave", stateID: stateID)
         } catch {
             // Recover the run-state machine before surfacing the error: get
             // back to running, or destructively stop a stuck paused VM.
+            EventLogService.shared.log("Virtualization",
+                                "Machine state save failed: \(error.localizedDescription)",
+                                level: .error, stateID: stateID)
             do {
                 try await resume()
                 runState = .running
@@ -259,9 +292,10 @@ final class VMControllerService: NSObject {
         machine = nil
         if let reason {
             runState = .error(reason)
-            ErrorLogService.shared.log("Virtualization", reason)
+            EventLogService.shared.log("Virtualization", reason, level: .error, stateID: stateID)
         } else {
             runState = .idle
+            EventLogService.shared.log("Virtualization", "VM stopped", stateID: stateID)
         }
         manager?.controllerDidStop(stateID: stateID)
     }
@@ -271,6 +305,9 @@ extension VMControllerService: VZVirtualMachineDelegate {
     nonisolated func virtualMachine(_ virtualMachine: VZVirtualMachine,
                                     didTransitionToState state: VZVirtualMachine.State) {
         Task { @MainActor in
+            EventLogService.shared.log("Virtualization",
+                                "VM → \(Self.description(of: state))",
+                                stateID: self.stateID)
             switch state {
             case .starting, .restoring:
                 if self.runState == .idle { self.runState = .starting }
@@ -301,6 +338,8 @@ extension VMControllerService: VZVirtualMachineDelegate {
 
     nonisolated func guestDidStop(_ virtualMachine: VZVirtualMachine) {
         Task { @MainActor in
+            EventLogService.shared.log("Virtualization", "Guest shut itself down",
+                                stateID: self.stateID)
             self.handleStopped(reason: nil)
         }
     }
@@ -309,5 +348,27 @@ extension VMControllerService: VZVirtualMachineDelegate {
                                     networkDevice: VZNetworkDevice,
                                     attachmentWasDisconnectedWithError error: any Error) {
         // Transient; the framework reconnects during device resets and boots.
+        Task { @MainActor in
+            EventLogService.shared.log("Virtualization",
+                                "Network device attachment disconnected: "
+                                    + "\(error.localizedDescription)",
+                                level: .warning, stateID: self.stateID)
+        }
+    }
+
+    private static func description(of state: VZVirtualMachine.State) -> String {
+        switch state {
+        case .starting: return "starting"
+        case .restoring: return "restoring"
+        case .running: return "running"
+        case .paused: return "paused"
+        case .pausing: return "pausing"
+        case .stopping: return "stopping"
+        case .resuming: return "resuming"
+        case .saving: return "saving"
+        case .stopped: return "stopped"
+        case .error: return "error"
+        @unknown default: return "unknown"
+        }
     }
 }

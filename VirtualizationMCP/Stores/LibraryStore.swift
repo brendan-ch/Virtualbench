@@ -75,7 +75,10 @@ final class LibraryStore: ObservableObject {
                 let backup = baseDirectory.appendingPathComponent(
                     "library.corrupt-\(UUID().uuidString).json")
                 try? FileManager.default.moveItem(at: libraryURL, to: backup)
-                NSLog("VirtualizationMCP: corrupt library.json moved to \(backup.lastPathComponent)")
+                EventLogService.shared.log("Library",
+                                    "Corrupt library.json moved to "
+                                        + "\(backup.lastPathComponent); starting with an empty catalog",
+                                    level: .error)
             }
             loaded = LibraryEntity()
         }
@@ -605,6 +608,10 @@ final class LibraryStore: ObservableObject {
             return
         }
         library.states[index].activeSessionID = sessionID
+        EventLogService.shared.log("Library",
+                            "Session \(sessionID) claimed the lease on state "
+                                + "\(stateID.uuidString)",
+                            stateID: stateID)
     }
 
     func endSession(_ stateID: UUID, sessionID: String) throws {
@@ -615,6 +622,10 @@ final class LibraryStore: ObservableObject {
             throw LibraryError.notTheOwningSession(stateID)
         }
         library.states[index].activeSessionID = nil
+        EventLogService.shared.log("Library",
+                            "Session \(sessionID) released the lease on state "
+                                + "\(stateID.uuidString)",
+                            stateID: stateID)
     }
 
     // MARK: - Lookup
@@ -639,7 +650,10 @@ final class LibraryStore: ObservableObject {
             let data = try Self.encoder.encode(image)
             try data.write(to: url, options: .atomic)
         } catch {
-            NSLog("VirtualizationMCP: failed to write image metadata: \(error)")
+            EventLogService.shared.log("Library",
+                                "Failed to write image metadata for \(image.name): "
+                                    + "\(error.localizedDescription)",
+                                level: .error)
         }
     }
 
@@ -653,7 +667,9 @@ final class LibraryStore: ObservableObject {
             // Keep the in-memory catalog authoritative; surface the failure on
             // the next attempt. Never roll back here: assigning `library`
             // re-enters didSet and would recurse.
-            NSLog("VirtualizationMCP: failed to persist catalog: \(error)")
+            EventLogService.shared.log("Library",
+                                "Failed to persist catalog: \(error.localizedDescription)",
+                                level: .error)
         }
     }
 

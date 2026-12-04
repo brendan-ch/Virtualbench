@@ -18,7 +18,7 @@ making changes; it collects the traps we have actually hit.
     and injected (mostly by passing them into view inits, not environment).
   - `Helpers/` — pure functions inside `enum` namespaces.
   - `Services/` — runtime orchestrators (`VMManagerService`, `VMControllerService`,
-    `ErrorLogService`) and the MCP stack (`MCPServerService`, `MCPService`,
+    `EventLogService`) and the MCP stack (`MCPServerService`, `MCPService`,
     `ProjectExchangeService`, JSONRPC wire types).
   - `Views/` — one file per view; a view's file also declares its view model.
   - `App/` — the entry point only (`VirtualizationMCPApp.swift`).
@@ -77,7 +77,7 @@ making changes; it collects the traps we have actually hit.
   composition and decisions belong to the view model.
 - Error surfaces: stores throw `LibraryError`; view models surface
   `error.localizedDescription` in an observable error field; views render it.
-  App-wide background errors go to `ErrorLogService.shared`.
+  App-wide background errors go to `EventLogService.shared` (level `.error`).
 - Add `#Preview` macros for every view; previews build realistic content from
   a temporary library (`previewLibrary()` in `Views/PreviewSupport.swift`),
   never from the user's real one.

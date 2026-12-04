@@ -264,16 +264,18 @@ extension MenuBarContentView {
             do {
                 try await body()
             } catch {
-                ErrorLogService.shared.log("Virtualization", error.localizedDescription)
+                EventLogService.shared.log("Virtualization",
+                                    error.localizedDescription, level: .error)
             }
         }
 
         func quitRequested() -> Bool {
             if activeInstall != nil {
-                ErrorLogService.shared.log(
+                EventLogService.shared.log(
                     "Library",
                     "Quit blocked: a macOS install is in progress. "
-                    + "Wait for it to finish before quitting.")
+                        + "Wait for it to finish before quitting.",
+                    level: .warning)
                 return false
             }
             vmManager.prepareForTermination()

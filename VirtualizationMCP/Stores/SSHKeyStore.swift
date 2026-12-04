@@ -119,8 +119,10 @@ final class SSHKeyStore {
                 to: exchangeSSHDirectory.appendingPathComponent(Self.keyName + ".pub"),
                 options: .atomic)
         } catch {
-            NSLog("VirtualizationMCP: could not mirror the SSH public key "
-                  + "into the Exchange share: \(error)")
+            EventLogService.shared.log("SSH",
+                                "Could not mirror the SSH public key into the "
+                                    + "Exchange share: \(error.localizedDescription)",
+                                level: .warning)
         }
     }
 

@@ -66,11 +66,25 @@ final class VMManagerService: ObservableObject {
             throw LibraryError.stateBusy(stateID, reason: "already running")
         }
         guard runningCount < Self.maximumRunningVMs else {
+            EventLogService.shared.log(
+                "Virtualization",
+                "Start rejected for state \(stateID.uuidString): at most "
+                    + "\(Self.maximumRunningVMs) macOS VMs can run at the same time",
+                level: .error, stateID: stateID)
             throw LibraryError.io("At most \(Self.maximumRunningVMs) macOS VMs can run at "
                                   + "the same time. Stop another state first.")
         }
         if let sessionID {
-            try library.beginSession(stateID, sessionID: sessionID)
+            do {
+                try library.beginSession(stateID, sessionID: sessionID)
+            } catch {
+                EventLogService.shared.log(
+                    "Library",
+                    "Session lease for state \(stateID.uuidString) rejected for "
+                        + "session \(sessionID): \(error.localizedDescription)",
+                    level: .error, stateID: stateID)
+                throw error
+            }
         }
 
         let controller = controllers[stateID] ?? VMControllerService(stateID: stateID,
@@ -91,7 +105,11 @@ final class VMManagerService: ObservableObject {
     /// Best-effort graceful shutdown of every running VM; called on app
     /// termination. The guest may or may not finish before the process exits.
     func prepareForTermination() {
-        for controller in controllers.values where controller.runState.isActive {
+        let running = controllers.values.filter { $0.runState.isActive }
+        EventLogService.shared.log("Virtualization",
+                            "App terminating: requesting stop for \(running.count) "
+                                + "running VM(s)")
+        for controller in running {
             try? controller.requestStop()
         }
     }
@@ -118,15 +136,25 @@ final class VMManagerService: ObservableObject {
                 guard Date() < deadline else {
                     if runState(for: stateID).isActive {
                         try await controller.forceStop()
+                        EventLogService.shared.log("Virtualization",
+                                            "Guest did not shut down in time; "
+                                                + "force-stopped",
+                                            level: .warning, stateID: stateID)
                         return .forced
                     }
                     return .guestShutdown
                 }
                 try await Task.sleep(nanoseconds: 200_000_000)
             }
+            EventLogService.shared.log("Virtualization",
+                                "Guest shut down cleanly after being asked over SSH",
+                                stateID: stateID)
             return .guestShutdown
         }
         try controller.requestStop()
+        EventLogService.shared.log("Virtualization",
+                            "SSH was unavailable; a plain stop request was sent",
+                            level: .warning, stateID: stateID)
         return .stopRequested
     }
 

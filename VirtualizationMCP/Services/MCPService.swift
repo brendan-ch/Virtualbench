@@ -84,9 +84,12 @@ final class MCPService {
                             message: "Unknown tool: \(name)")
         }
         let arguments = params["arguments"]?.objectValue ?? [:]
+        EventLogService.shared.log("MCP",
+                            "Tool call: \(name)(\(Self.sanitized(arguments)))")
 
         do {
             let content = try await run(tool: tool, arguments: arguments)
+            EventLogService.shared.log("MCP", "Tool \(name) completed")
             return .success(id: request.id, .object([
                 "content": .array(content),
                 "isError": .bool(false),
@@ -94,6 +97,9 @@ final class MCPService {
         } catch {
             let text = (error as? LibraryError)?.errorDescription
                 ?? error.localizedDescription
+            EventLogService.shared.log("MCP",
+                                "Tool \(name) failed: \(text)",
+                                level: .error)
             return .success(id: request.id, .object([
                 "content": .array([.object([
                     "type": .string("text"),
@@ -102,6 +108,23 @@ final class MCPService {
                 "isError": .bool(true),
             ]))
         }
+    }
+
+    /// Renders tool-call arguments for the log with secrets and huge payloads
+    /// (guest passwords, uploaded archives) replaced by placeholders.
+    private static func sanitized(_ arguments: [String: JSONValue]) -> String {
+        arguments.sorted { $0.key < $1.key }.map { key, value in
+            let rendered: String
+            if key == "password" || key == "archive_base64" {
+                rendered = "<redacted>"
+            } else {
+                let text = value.stringValue ?? value.encodedString
+                rendered = text.count > 120
+                    ? "\"\(text.prefix(120))…\"" : text
+            }
+            return "\(key)=\(rendered)"
+        }
+        .joined(separator: ", ")
     }
 
     // MARK: - Tool execution
@@ -119,6 +142,7 @@ final class MCPService {
         case .sshRun: return textContent(try await runSSHRun(arguments))
         case .sshInfo: return textContent(try await runSSHInfo(arguments))
         case .screenshot: return try await runScreenshot(arguments)
+        case .readLog: return textContent(try runReadLog(arguments))
         }
     }
 
@@ -209,6 +233,49 @@ final class MCPService {
             "attached": .array(exchange.listProjects().map { JSONValue.string($0) }),
             "uploads": .array(exchange.listUploads().map { JSONValue.string($0) }),
         ]).encodedString
+    }
+
+    // MARK: - Log
+
+    /// Returns the event log as JSON so agents can debug themselves: filter
+    /// by level, component and start time; defaults to the last 100 entries.
+    private func runReadLog(_ arguments: [String: JSONValue]) throws -> String {
+        var level: EventLogService.Level?
+        if let raw = arguments["level"]?.stringValue, !raw.isEmpty {
+            guard let parsed = EventLogService.Level(rawValue: raw.lowercased()) else {
+                throw LibraryError.io("level must be one of: info, warning, error.")
+            }
+            level = parsed
+        }
+        let component = arguments["component"]?.stringValue
+        var since: Date?
+        if let raw = arguments["since"]?.stringValue, !raw.isEmpty {
+            guard let date = ISO8601DateFormatter().date(from: raw) else {
+                throw LibraryError.io("since must be an ISO 8601 timestamp, "
+                                      + "e.g. \(iso(Date())).")
+            }
+            since = date
+        }
+        let limit = arguments["limit"]?.intValue ?? 100
+        guard limit >= 1 else {
+            throw LibraryError.io("limit must be at least 1.")
+        }
+
+        let entries = EventLogService.shared
+            .entries(level: level, component: component, since: since, limit: limit)
+        let payload: [JSONValue] = entries.map { entry in
+            var dict: [String: JSONValue] = [
+                "timestamp": .string(iso(entry.date)),
+                "component": .string(entry.component),
+                "level": .string(entry.level.rawValue),
+                "message": .string(entry.message),
+            ]
+            if let stateID = entry.stateID {
+                dict["state_id"] = .string(stateID.uuidString)
+            }
+            return .object(dict)
+        }
+        return JSONValue.array(payload).encodedString
     }
 
     // MARK: - SSH
@@ -392,7 +459,7 @@ enum MCPTool {
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
-         .sshRun, .sshInfo, .screenshot]
+         .sshRun, .sshInfo, .screenshot, .readLog]
     }
 
     case listImages
@@ -406,6 +473,7 @@ enum MCPTool {
     case sshRun
     case sshInfo
     case screenshot
+    case readLog
 
     var name: String {
         switch self {
@@ -420,6 +488,7 @@ enum MCPTool {
         case .sshRun: return "ssh_run"
         case .sshInfo: return "ssh_info"
         case .screenshot: return "screenshot"
+        case .readLog: return "read_log"
         }
     }
 
@@ -451,6 +520,8 @@ enum MCPTool {
             return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
         case .screenshot:
             return "Capture a screenshot of a running VM state's guest desktop. Runs screencapture in the guest, writing into the Exchange share, and returns the PNG as image content plus its host and guest paths. The capture runs as the guest user's session by default (Screen Recording permission is per user session); set elevated=true to try the root context instead."
+        case .readLog:
+            return "Read the app's event log: VM lifecycle events (starts, boots, restores, saves, stops, delegate transitions), session leases, and every MCP tool call with its outcome, plus errors. Use it to debug what actually happened after a failed call. Filters: level (info/warning/error), component (e.g. Virtualization, MCP, Library, MCP Server), since (ISO 8601 timestamp), limit (default 100). Entries are returned oldest first as JSON with ISO timestamps; passwords and archives are redacted."
         }
     }
 
@@ -506,6 +577,16 @@ enum MCPTool {
                                            "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
             properties["timeout_seconds"] = .object(["type": .string("number")])
             required = [.string("state_id")]
+        case .readLog:
+            properties["level"] = .object(["type": .string("string"),
+                                           "enum": .array([.string("info"), .string("warning"), .string("error")]),
+                                           "description": .string("Only entries with this level.")])
+            properties["component"] = .object(["type": .string("string"),
+                                               "description": .string("Only entries from this component (e.g. Virtualization, MCP, Library, MCP Server).")])
+            properties["since"] = .object(["type": .string("string"),
+                                           "description": .string("Only entries at or after this ISO 8601 timestamp.")])
+            properties["limit"] = .object(["type": .string("number"),
+                                           "description": .string("Return at most the last this many matching entries (default 100).")])
         }
 
         var schema: [String: JSONValue] = [

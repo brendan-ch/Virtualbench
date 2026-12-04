@@ -41,8 +41,10 @@ final class MCPServerService: ObservableObject {
                 beginAccepting(listener, addressDescription: "127.0.0.1:\(port.rawValue)")
             }
         } catch {
-            ErrorLogService.shared.log("MCP Server",
-                                "Failed to start on port \(settings.port): \(error.localizedDescription)")
+            EventLogService.shared.log("MCP Server",
+                                "Failed to start on port \(settings.port): "
+                                    + "\(error.localizedDescription)",
+                                level: .error)
             throw error
         }
     }
@@ -67,13 +69,17 @@ final class MCPServerService: ObservableObject {
                 case .ready:
                     self.isRunning = true
                     self.boundAddress = addressDescription
+                    EventLogService.shared.log("MCP Server",
+                                        "Listening on \(addressDescription)")
                 case .failed(let error):
                     self.isRunning = false
                     self.boundAddress = "failed: \(error.localizedDescription)"
-                    ErrorLogService.shared.log("MCP Server",
-                                        "Listener failed: \(error.localizedDescription)")
+                    EventLogService.shared.log("MCP Server",
+                                        "Listener failed: \(error.localizedDescription)",
+                                        level: .error)
                 case .cancelled:
                     self.isRunning = false
+                    EventLogService.shared.log("MCP Server", "Listener cancelled")
                 default:
                     break
                 }
@@ -89,6 +95,7 @@ final class MCPServerService: ObservableObject {
     }
 
     private func accept(_ connection: NWConnection) {
+        EventLogService.shared.log("MCP Server", "Connection accepted")
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             guard let self, let connection, state == .ready else { return }
             Task { @MainActor in
@@ -138,6 +145,9 @@ final class MCPServerService: ObservableObject {
         pendingBuffers[key] = buffer
 
         guard isPOSTToMCPEndpoint(headerText) else {
+            EventLogService.shared.log("MCP Server",
+                                "Rejected request to a non-/mcp endpoint",
+                                level: .warning)
             respond(connection, status: "404 Not Found", body: "Not found")
             return
         }

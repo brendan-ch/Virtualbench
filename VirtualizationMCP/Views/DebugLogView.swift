@@ -1,15 +1,15 @@
 import SwiftUI
 
 struct DebugLogView: View {
-    @ObservedObject private var log = ErrorLogService.shared
+    @ObservedObject private var log = EventLogService.shared
 
     var body: some View {
         Group {
             if log.entries.isEmpty {
                 ContentUnavailableView(
-                    "No Errors Logged",
+                    "No Events Logged",
                     systemImage: "checkmark.circle",
-                    description: Text("Component errors appear here."))
+                    description: Text("Component events and errors appear here."))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 entriesList
@@ -41,6 +41,11 @@ struct DebugLogView: View {
                             .hour().minute().second())
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
+                        Text(entry.level.rawValue)
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(levelColor(entry.level).opacity(0.25)))
                         Text(entry.component)
                             .font(.caption2.bold())
                             .padding(.horizontal, 5)
@@ -56,6 +61,14 @@ struct DebugLogView: View {
             }
         }
         .listStyle(.inset(alternatesRowBackgrounds: true))
+    }
+
+    private func levelColor(_ level: EventLogService.Level) -> Color {
+        switch level {
+        case .info: return .secondary
+        case .warning: return .orange
+        case .error: return .red
+        }
     }
 }
 

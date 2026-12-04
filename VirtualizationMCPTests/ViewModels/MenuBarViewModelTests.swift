@@ -79,7 +79,7 @@ final class MenuBarViewModelTests: LibraryStoreTestCase {
         let model = makeModel()
 
         XCTAssertFalse(model.quitRequested())
-        XCTAssertTrue(ErrorLogService.shared.entries.contains {
+        XCTAssertTrue(EventLogService.shared.entries.contains {
             $0.message.contains("Quit blocked")
         })
     }
@@ -94,7 +94,7 @@ final class MenuBarViewModelTests: LibraryStoreTestCase {
 
         await model.start(unknown)
 
-        XCTAssertTrue(ErrorLogService.shared.entries.contains {
+        XCTAssertTrue(EventLogService.shared.entries.contains {
             $0.message.contains(unknown.uuidString)
         })
     }
@@ -105,7 +105,7 @@ final class MenuBarViewModelTests: LibraryStoreTestCase {
 
         await model.saveMachineState(unknown)
 
-        XCTAssertTrue(ErrorLogService.shared.entries.contains {
+        XCTAssertTrue(EventLogService.shared.entries.contains {
             $0.message.contains(unknown.uuidString)
         })
     }

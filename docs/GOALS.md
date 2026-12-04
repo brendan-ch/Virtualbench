@@ -60,27 +60,27 @@ with the VMs (lifecycle events, delegate callbacks, leases, MCP activity), and
 agents can read it through a new MCP tool so they can debug themselves.
 
 DONE WHEN:
-- [ ] `ErrorLogService` is renamed `EventLogService`; entries carry a level
+- [x] `ErrorLogService` is renamed `EventLogService`; entries carry a level
   (`info` / `warning` / `error`) and an optional state ID; the ring capacity is
-  raised well above the old 200 entries; a redaction helper keeps passwords and
-  `archive_base64` blobs out of logged text.
-- [ ] VM lifecycle events are logged: start attempt with a config summary
+  raised well above the old 200 entries (1000); a redaction helper keeps
+  passwords and `archive_base64` blobs out of logged text.
+- [x] VM lifecycle events are logged: start attempt with a config summary
   (CPU/RAM/extra disks/saved-state presence), boot-vs-restore choice, restore
   fallback to fresh boot, pause/save/resume outcomes, `requestStop` /
   `forceStop`, guest-shutdown attempt results, and the stop outcome
   (`guestShutdown` / `forced` / `stopRequested`).
-- [ ] VZ delegate callbacks are logged: state transitions, `guestDidStop`,
+- [x] VZ delegate callbacks are logged: state transitions, `guestDidStop`,
   `didStopWithError`, and the previously-swallowed network-device disconnect.
-- [ ] Session lease begin/end and every MCP `tools/call` (tool name, sanitized
+- [x] Session lease begin/end and every MCP `tools/call` (tool name, sanitized
   arguments, outcome) are logged, along with server listener/connection events.
-- [ ] NSLog-only failure fallbacks (`LibraryStore` corrupt-catalog quarantine,
+- [x] NSLog-only failure fallbacks (`LibraryStore` corrupt-catalog quarantine,
   metadata write failures, `SSHKeyStore` key mirroring) become log entries.
-- [ ] A new MCP tool `read_log` (filters: `level`, `component`, `since`, 
+- [x] A new MCP tool `read_log` (filters: `level`, `component`, `since`,
   `limit`; default tail of ~100 entries) returns entries as JSON with ISO
   timestamps; verified over `tools/list` + `tools/call`.
-- [ ] The settings Debug tab renders a level badge per entry; Clear keeps
+- [x] The settings Debug tab renders a level badge per entry; Clear keeps
   working.
-- [ ] `xcodebuild build` succeeds and unit tests pass.
+- [x] `xcodebuild build` succeeds and unit tests pass (142 tests, 0 failures).
 
 ## On-disk layout
 
