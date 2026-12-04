@@ -34,7 +34,9 @@ final class VMControllerService: NSObject {
     func displayMachine() -> VZVirtualMachine? {
         machine
     }
-    @Published private(set) var runState: VMRunState = .idle
+    /// Run-state transitions drive the manager's published `runStates` mirror;
+    /// only this class mutates it, but tests drive transitions directly.
+    @Published var runState: VMRunState = .idle
 
     private weak var store: LibraryStore?
     private weak var manager: VMManagerService?

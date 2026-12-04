@@ -53,4 +53,19 @@ final class SSHKeyStoreTests: XCTestCase {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         XCTAssertEqual(((attributes[.posixPermissions] as? NSNumber)?.intValue ?? -1) & 0o777, 0o700)
     }
+
+    func testBundledAskpassDetectedNextToBundleExecutable() throws {
+        let appDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vmcp-app-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: appDirectory,
+                                                withIntermediateDirectories: true)
+        let executable = appDirectory.appendingPathComponent("HostApp")
+        FileManager.default.createFile(atPath: executable.path, contents: nil)
+        XCTAssertNil(SSHKeyStore.bundledAskpassURL(executableURL: executable))
+
+        let helper = appDirectory.appendingPathComponent("VMCPAskpass")
+        FileManager.default.createFile(atPath: helper.path, contents: nil)
+        XCTAssertEqual(SSHKeyStore.bundledAskpassURL(executableURL: executable), helper)
+        XCTAssertNil(SSHKeyStore.bundledAskpassURL(executableURL: nil))
+    }
 }

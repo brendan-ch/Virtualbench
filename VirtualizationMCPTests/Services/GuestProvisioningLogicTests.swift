@@ -1,0 +1,41 @@
+import XCTest
+
+/// The pure decision logic of the provisioning run: which guests are
+/// provisionable at all, and how step outcomes update the record.
+@MainActor
+final class GuestProvisioningLogicTests: XCTestCase {
+    func testProvisionableParsesGuestMajorVersion() {
+        XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: "27.0.1"), true)
+        XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: "28.0"), true)
+        XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: "26.6.1"), false)
+        XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: "15.5"), false)
+        XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: nil), nil)
+        XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: "imported"), nil)
+    }
+
+    func testCompletingBuildsRecordWithCurrentFlavorVersion() {
+        let record = GuestProvisioningService.completing(nil, stepID: "ssh-key")
+        XCTAssertEqual(record.version, GuestProvisioningSteps.flavorVersion)
+        XCTAssertEqual(record.completed, ["ssh-key"])
+        XCTAssertTrue(record.failed.isEmpty)
+    }
+
+    func testCompletingClearsPriorFailureAndDoesNotDuplicate() {
+        var record = ProvisioningEntity(version: GuestProvisioningSteps.flavorVersion,
+                                        completed: [],
+                                        failed: ["ssh-key": "boom"])
+        record = GuestProvisioningService.completing(record, stepID: "ssh-key")
+        XCTAssertEqual(record.completed, ["ssh-key"])
+        XCTAssertNil(record.failed["ssh-key"])
+        record = GuestProvisioningService.completing(record, stepID: "ssh-key")
+        XCTAssertEqual(record.completed, ["ssh-key"])
+    }
+
+    func testFailingRecordsTruncatedReason() {
+        let reason = String(repeating: "x", count: 500)
+        let record = GuestProvisioningService.failing(nil, stepID: "screen-sharing", reason: reason)
+        XCTAssertEqual(record.version, GuestProvisioningSteps.flavorVersion)
+        XCTAssertEqual(record.failed["screen-sharing"], String(reason.prefix(300)))
+        XCTAssertTrue(record.completed.isEmpty)
+    }
+}

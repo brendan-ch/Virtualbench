@@ -117,13 +117,25 @@ final class GuestSSHInvocationTests: XCTestCase {
         let keys = keyMaterial(askpass: true)
         let arguments = GuestSSH.buildArguments(user: "agent", host: "192.168.64.3",
                                                 command: "id", keys: keys)
+        XCTAssertTrue(arguments.contains("PubkeyAuthentication=no"))
         XCTAssertFalse(arguments.contains("BatchMode=yes"))
 
-        let environment = GuestSSH.buildEnvironment(password: "secret")
-        XCTAssertNil(environment["SSH_ASKPASS"])
-        XCTAssertNil(environment["SSH_ASKPASS_REQUIRE"])
+        let environment = GuestSSH.buildEnvironment(password: "secret",
+                                                   askpassURL: keys.askpassURL)
         XCTAssertEqual(environment["VMCP_PASSWORD"], "secret")
+        XCTAssertEqual(environment["SSH_ASKPASS"], keys.askpassURL?.path)
+        XCTAssertEqual(environment["SSH_ASKPASS_REQUIRE"], "force")
         XCTAssertNil(environment["SSH_AUTH_SOCK"])
+    }
+
+    func testEnvironmentWithoutAskpassURLStripsPasswordAndAskpass() {
+        var inherited = ProcessInfo.processInfo.environment
+        inherited["VMCP_PASSWORD"] = "legacy"
+        let stripped = GuestSSH.buildEnvironment(password: "secret", askpassURL: nil,
+                                                inherited: inherited)
+        XCTAssertNil(stripped["SSH_ASKPASS"])
+        XCTAssertNil(stripped["SSH_ASKPASS_REQUIRE"])
+        XCTAssertNil(stripped["VMCP_PASSWORD"])
     }
 
     func testEnvironmentStripsInheritedAskpassVariables() {
@@ -144,43 +156,6 @@ final class GuestSSHInvocationTests: XCTestCase {
         XCTAssertEqual(String(decoding: outcome.stdout, as: UTF8.self), "hello-vmcp\n")
         XCTAssertTrue(outcome.stderr.isEmpty)
         XCTAssertFalse(outcome.timedOut)
-    }
-
-    func testPasswordCommandScriptQuotesEveryArgument() {
-        let script = GuestSSH.passwordCommandScript(
-            arguments: ["/usr/bin/ssh", "-F", "/dev/null", "-i", "/tmp/my key/id",
-                        "agent@192.168.64.15", "echo it's here"])
-        XCTAssertTrue(script.hasPrefix("exec '/usr/bin/ssh'"))
-        XCTAssertTrue(script.contains("'-F' '/dev/null'"))
-        XCTAssertTrue(script.contains("'/tmp/my key/id'"))
-        XCTAssertTrue(script.contains("'echo it'\\''s here'"))
-    }
-
-    func testPasswordExpectScriptSpawnsThroughSystemBinaries() {
-        let script = GuestSSH.passwordExpectScript(
-            commandScriptPath: "/tmp/vmcp-ssh-x/ssh-command.sh")
-        XCTAssertTrue(script.contains("spawn /bin/sh {/tmp/vmcp-ssh-x/ssh-command.sh}"))
-        XCTAssertTrue(script.contains("info exists env(VMCP_PASSWORD)"))
-        XCTAssertTrue(script.contains("exit [lindex $result 3]"))
-        XCTAssertFalse(script.contains("askpass"))
-    }
-
-    func testPasswordExpectScriptQuotesBracesInPaths() {
-        let script = GuestSSH.passwordExpectScript(
-            commandScriptPath: "/tmp/br{ac}e/ssh-command.sh")
-        XCTAssertTrue(script.contains("{/tmp/br\\{ac\\}e/ssh-command.sh}"))
-    }
-
-    func testExecuteWithPasswordRunsThroughExpect() async throws {
-        var environment = ProcessInfo.processInfo.environment
-        environment["VMCP_PASSWORD"] = "unused"
-        let outcome = try await GuestSSH.executeWithPassword(
-            arguments: ["/bin/echo", "expect-vmcp"],
-            environment: environment,
-            timeout: 10)
-        XCTAssertEqual(outcome.exitCode, 0)
-        XCTAssertTrue(String(decoding: outcome.stdout, as: UTF8.self)
-            .contains("expect-vmcp"))
     }
 
     func testExecuteReportsNonZeroExitCodes() async throws {

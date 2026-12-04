@@ -293,10 +293,9 @@ enum GuestSSH {
 
     /// Executes one command in the guest. With the managed key available for
     /// passwordless auth, ssh runs directly (BatchMode). Otherwise the
-    /// password is answered through an `/usr/bin/expect` driver: the App
-    /// Sandbox cannot exec the askpass helper script, but system binaries are
-    /// executable and the generated scripts are only read. The password is
-    /// read from `VMCP_PASSWORD` so it never appears in argv.
+    /// password is answered through OpenSSH's askpass helper
+    /// (`SSH_ASKPASS_REQUIRE=force`), whose script echoes `VMCP_PASSWORD`
+    /// so the password never appears in argv.
     static func runCommand(state: VMStateEntity,
                     user: String,
                     command: String,
@@ -313,18 +312,11 @@ enum GuestSSH {
         }
         let arguments = Self.buildArguments(user: user, host: resolvedHost,
                                             command: command, keys: keys)
-        let environment = Self.buildEnvironment(password: password)
+        let environment = Self.buildEnvironment(password: password, askpassURL: keys.askpassURL)
 
-        let outcome: ProcessOutcome
-        if Self.passwordless(with: keys) {
-            outcome = try await Self.execute(arguments: arguments,
+        let outcome = try await Self.execute(arguments: arguments,
                                              environment: environment,
                                              timeout: TimeInterval(timeout))
-        } else {
-            outcome = try await Self.executeWithPassword(arguments: arguments,
-                                                         environment: environment,
-                                                         timeout: TimeInterval(timeout))
-        }
         if outcome.timedOut {
             throw GuestSSHError.timeout(seconds: timeout)
         }
@@ -338,12 +330,13 @@ enum GuestSSH {
                               stderr: stderr)
     }
 
-    /// Runs a command as root without any interactive prompt. The first
-    /// attempt uses `sudo -n` (passwordless sudoers drop-in); when sudo still
-    /// requires a password, the managed password is piped to `sudo -S` via
-    /// stdin — never a TTY or GUI prompt — and installs the drop-in for every
-    /// later call. Authentication itself falls back from the managed key to
-    /// the managed password through the expect driver.
+    /// Runs a command as root without any interactive prompt. Authentication
+    /// is a two-attempt ladder: key-only BatchMode first (no prompts, no
+    /// wasted rounds), then any available password (explicit or managed)
+    /// through OpenSSH's askpass helper. Elevation uses `sudo -n` once the
+    /// passwordless drop-in exists; when sudo still requires a password, it
+    /// is piped to `sudo -S` via stdin — never a TTY or GUI prompt — which
+    /// also installs the drop-in for every later call.
     static func runElevatedCommand(state: VMStateEntity,
                             user: String,
                             command: String,
@@ -356,33 +349,35 @@ enum GuestSSH {
         let effectiveCommand = elevated
             ? Self.sudoCommand(command: command, password: nil)
             : command
+        var keyOnly = keys
+        keyOnly.askpassURL = nil
         var result = try await Self.runCommand(state: state,
                                                user: user,
                                                command: effectiveCommand,
                                                host: host,
-                                               password: password,
+                                               password: nil,
                                                timeoutSeconds: timeoutSeconds,
-                                               keys: keys)
-        let askpassPassword = password ?? managedPassword
-        if result.exitCode == 255, password == nil, let askpassPassword {
+                                               keys: keyOnly)
+        let availablePassword = password ?? managedPassword
+        if result.exitCode == 255, let availablePassword {
             result = try await Self.runCommand(state: state,
                                                user: user,
                                                command: effectiveCommand,
                                                host: host,
-                                               password: askpassPassword,
+                                               password: availablePassword,
                                                timeoutSeconds: timeoutSeconds,
                                                keys: keys)
         }
         if elevated,
            result.exitCode != 0,
            Self.sudoNeedsPassword(result.stderr),
-           let askpassPassword {
-            let passwordedCommand = Self.sudoCommand(command: command, password: askpassPassword)
+           let availablePassword {
+            let passwordedCommand = Self.sudoCommand(command: command, password: availablePassword)
             result = try await Self.runCommand(state: state,
                                                user: user,
                                                command: passwordedCommand,
                                                host: host,
-                                               password: password ?? askpassPassword,
+                                               password: availablePassword,
                                                timeoutSeconds: timeoutSeconds,
                                                keys: keys)
         }
@@ -435,6 +430,8 @@ enum GuestSSH {
         ]
         if passwordless(with: keys) {
             arguments += ["-o", "BatchMode=yes"]
+        } else {
+            arguments += ["-o", "PubkeyAuthentication=no"]
         }
         arguments += ["\(user)@\(host)", command]
         return arguments
@@ -444,19 +441,21 @@ enum GuestSSH {
         keys.askpassURL == nil
     }
 
-    /// The password travels in the environment only. Askpass variables are
-    /// always stripped: passwordless runs never prompt (BatchMode), and
-    /// password runs answer the pty prompt through the expect driver, which
-    /// requires ssh not to force the (sandbox-blocked) askpass helper.
+    /// The password travels in the environment only. Passwordless runs strip
+    /// every askpass variable (BatchMode never prompts); password runs point
+    /// `SSH_ASKPASS` at the helper script with `SSH_ASKPASS_REQUIRE=force`,
+    /// so ssh reads the answer from the helper's stdout without a TTY.
     nonisolated static func buildEnvironment(password: String?,
-                                             inherited: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+                                             askpassURL: URL? = nil, inherited: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
         var environment = inherited
         environment.removeValue(forKey: "SSH_AUTH_SOCK")
-        environment.removeValue(forKey: "SSH_ASKPASS")
-        environment.removeValue(forKey: "SSH_ASKPASS_REQUIRE")
-        if let password {
+        if let password, let askpassURL {
             environment["VMCP_PASSWORD"] = password
+            environment["SSH_ASKPASS"] = askpassURL.path
+            environment["SSH_ASKPASS_REQUIRE"] = "force"
         } else {
+            environment.removeValue(forKey: "SSH_ASKPASS")
+            environment.removeValue(forKey: "SSH_ASKPASS_REQUIRE")
             environment.removeValue(forKey: "VMCP_PASSWORD")
         }
         return environment
@@ -465,72 +464,6 @@ enum GuestSSH {
     nonisolated private static func truncate(_ text: String, limit: Int = 131_072) -> String {
         guard text.count > limit else { return text }
         return String(text.prefix(limit)) + "\n… (output truncated)"
-    }
-
-    // MARK: - Password authentication via expect
-
-    /// The command script `expect` spawns through /bin/sh: one ssh
-    /// invocation with POSIX-quoted arguments (read by sh, never exec'd).
-    nonisolated static func passwordCommandScript(arguments: [String]) -> String {
-        "exec " + arguments.map { Self.shellQuote($0) }.joined(separator: " ") + "\n"
-    }
-
-    /// The expect driver: spawns the command script through /bin/sh, answers
-    /// password prompts from `VMCP_PASSWORD` (an empty line when unset), and
-    /// exits with ssh's status.
-    nonisolated static func passwordExpectScript(commandScriptPath: String) -> String {
-        """
-        set timeout -1
-        log_user 1
-        spawn /bin/sh \(Self.tclQuote(commandScriptPath))
-        expect {
-            -re {[Pp]assword:} {
-                if {[info exists env(VMCP_PASSWORD)]} {
-                    send -- "$env(VMCP_PASSWORD)\\r"
-                } else {
-                    send -- "\\r"
-                }
-                exp_continue
-            }
-            eof
-        }
-        catch wait result
-        exit [lindex $result 3]
-        """
-    }
-
-    /// Tcl brace quoting for paths: inside braces only backslash, `{` and `}`
-    /// are special.
-    nonisolated static func tclQuote(_ text: String) -> String {
-        let escaped = text
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "{", with: "\\{")
-            .replacingOccurrences(of: "}", with: "\\}")
-        return "{" + escaped + "}"
-    }
-
-    /// Writes the transient scripts under the process temporary directory and
-    /// runs expect; both scripts are removed afterwards.
-    nonisolated static func executeWithPassword(arguments: [String],
-                                                environment: [String: String],
-                                                timeout: TimeInterval) async throws -> ProcessOutcome {
-        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("vmcp-ssh-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory,
-                                                withIntermediateDirectories: true)
-        let commandScriptURL = directory.appendingPathComponent("ssh-command.sh")
-        let expectScriptURL = directory.appendingPathComponent("ssh-driver.exp")
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        try Self.passwordCommandScript(arguments: arguments)
-            .data(using: .utf8)?.write(to: commandScriptURL, options: .atomic)
-        try Self.passwordExpectScript(commandScriptPath: commandScriptURL.path)
-            .data(using: .utf8)?.write(to: expectScriptURL, options: .atomic)
-
-        return try await Self.execute(
-            arguments: ["/usr/bin/expect", "-f", expectScriptURL.path],
-            environment: environment,
-            timeout: timeout)
     }
 
     // MARK: - Process plumbing

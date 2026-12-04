@@ -22,10 +22,19 @@ final class VMManagerService: ObservableObject {
     }
 
     private let library: LibraryStore
+    /// Proactive post-setup runs for started states; exposed read-only for
+    /// the MCP status tool.
+    private(set) var provisioning: GuestProvisioningService
     @Published private(set) var controllers: [UUID: VMControllerService] = [:]
+    /// The published run-state mirror: `controllers` only publishes when the
+    /// membership changes, never when a controller transitions between
+    /// starting/running/paused/…, so view models track this map instead.
+    @Published var runStates: [UUID: VMRunState] = [:]
+    private var runStateCancellables: [UUID: AnyCancellable] = [:]
 
     init(library: LibraryStore) {
         self.library = library
+        self.provisioning = GuestProvisioningService(library: library)
         library.isStateRunning = { [weak self] stateID in
             self?.controllers[stateID]?.runState.isActive ?? false
         }
@@ -91,8 +100,10 @@ final class VMManagerService: ObservableObject {
                                                               store: library,
                                                               manager: self)
         controllers[stateID] = controller
+        trackRunState(of: controller, for: stateID)
         do {
             try await controller.start(image: image, state: state)
+            provisioning.beginProvisioning(stateID: stateID)
         } catch {
             // Never leave a lease held by a session whose start failed.
             if let sessionID {
@@ -211,5 +222,17 @@ final class VMManagerService: ObservableObject {
 
     func controllerDidStop(stateID: UUID) {
         controllers[stateID] = nil
+        runStates[stateID] = nil
+        runStateCancellables.removeValue(forKey: stateID)?.cancel()
+        provisioning.cancel(stateID: stateID)
+    }
+
+    /// Mirrors a controller's run-state transitions into `runStates`, the
+    /// published map Observation-based view models track.
+    func trackRunState(of controller: VMControllerService, for stateID: UUID) {
+        runStateCancellables[stateID]?.cancel()
+        runStates[stateID] = controller.runState
+        runStateCancellables[stateID] = controller.$runState
+            .sink { [weak self] runState in self?.runStates[stateID] = runState }
     }
 }

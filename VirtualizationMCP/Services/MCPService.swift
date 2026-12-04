@@ -143,6 +143,7 @@ final class MCPService {
         case .sshInfo: return textContent(try await runSSHInfo(arguments))
         case .screenshot: return try await runScreenshot(arguments)
         case .readLog: return textContent(try runReadLog(arguments))
+        case .provisioningStatus: return textContent(try runProvisioningStatus(arguments))
         }
     }
 
@@ -203,6 +204,70 @@ final class MCPService {
             return "SSH was unavailable for state \(stateID.uuidString); a plain guest shutdown "
                    + "was requested, which may require confirmation inside the guest."
         }
+    }
+
+    private func runProvisioningStatus(_ arguments: [String: JSONValue]) throws -> String {
+        let states: [VMStateEntity]
+        if let value = arguments["state_id"] {
+            let stateID = try uuidArgument(value)
+            guard let state = library.state(withID: stateID) else {
+                throw LibraryError.stateNotFound(stateID)
+            }
+            states = [state]
+        } else {
+            states = library.library.states
+        }
+        return JSONValue.array(states.map(provisioningEntry)).encodedString
+    }
+
+    /// One state's provisioning status entry. Derived from the image's guest
+    /// version, the persisted record, and whether a proactive run is active —
+    /// never triggers provisioning itself.
+    private func provisioningEntry(_ state: VMStateEntity) -> JSONValue {
+        var entry: [String: JSONValue] = [
+            "id": .string(state.id.uuidString),
+            "name": .string(state.name),
+            "provisioning_active": .bool(vmManager.provisioning.isProvisioning(state.id)),
+        ]
+        if GuestProvisioningService.provisionable(
+                imageVersion: library.image(withID: state.imageID)?.macOSVersion) == false {
+            entry["status"] = .string("not-provisionable")
+            entry["note"] = .string(
+                "The image predates macOS 27 first-boot provisioning: no managed guest account "
+                    + "exists. Set up Remote Login and the app's SSH key manually (see ssh_info).")
+            return .object(entry)
+        }
+        guard let record = state.provisioning else {
+            let active = vmManager.provisioning.isProvisioning(state.id)
+            entry["status"] = .string(active ? "provisioning" : "pending")
+            entry["pending"] = .array(GuestProvisioningSteps.allIDs.map { .string($0) })
+            if !active {
+                entry["note"] = .string(
+                    "No record yet; the steps run automatically the next time the state starts.")
+            }
+            return .object(entry)
+        }
+        entry["version"] = .number(Double(record.version))
+        entry["completed"] = .array(record.completed.map { .string($0) })
+        entry["failed"] = .object(record.failed.mapValues { JSONValue.string($0) })
+        let pending = GuestProvisioningSteps.allIDs.filter {
+            !record.completed.contains($0) && record.failed[$0] == nil
+        }
+        entry["pending"] = .array(pending.map { .string($0) })
+        if record.version != GuestProvisioningSteps.flavorVersion {
+            entry["status"] = .string("stale")
+            entry["note"] = .string(
+                "Recorded against step-definition version \(record.version); the next start "
+                    + "re-runs every step against version \(GuestProvisioningSteps.flavorVersion).")
+        } else if record.failed.isEmpty {
+            entry["status"] = .string("complete")
+        } else {
+            entry["status"] = .string("failed")
+            entry["hints"] = .array(record.failed.keys.map { id in
+                .string("\(id): \(GuestProvisioningSteps.hint(for: id))")
+            })
+        }
+        return .object(entry)
     }
 
     private func runUploadProject(_ arguments: [String: JSONValue]) throws -> String {
@@ -358,10 +423,10 @@ final class MCPService {
 
     // MARK: - Screenshot
 
-    /// Captures the guest's screen: runs `screencapture -x` in the guest,
-    /// writing into the Exchange share, then reads the PNG back and returns it
-    /// as image content. The capture runs as the guest user by default because
-    /// Screen Recording (TCC) is granted per user session.
+    /// Captures the guest's screen over the guest's own Screen Sharing
+    /// service (legacy VNC on port 5900): the guest's privileged daemon does
+    /// the capture, so no guest TCC permission and no host window are
+    /// involved. Requires the provisioning step that enables Screen Sharing.
     private func runScreenshot(_ arguments: [String: JSONValue]) async throws -> [JSONValue] {
         let stateID = try uuidArgument(arguments["state_id"])
         guard let state = library.state(withID: stateID) else {
@@ -370,52 +435,39 @@ final class MCPService {
         guard vmManager.runState(for: stateID).isActive else {
             throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
         }
-        let user = arguments["user"]?.stringValue ?? GuestCredentialsStore.guestUsername
-        let password = arguments["password"]?.stringValue
-        let elevated = arguments["elevated"]?.boolValue ?? false
-        let host = arguments["host"]?.stringValue
-        let timeout = arguments["timeout_seconds"]?.intValue ?? GuestSSH.defaultTimeoutSeconds
-
-        let capturesURL = GuestScreenshot.directoryURL(inExchange: exchange.exchangeURL)
-        try FileManager.default.createDirectory(at: capturesURL, withIntermediateDirectories: true)
-        let fileName = "screenshot-\(UUID().uuidString).png"
-        let hostURL = capturesURL.appendingPathComponent(fileName)
-        let guestPath = ProjectExchangeService.guestPath(
-            for: "\(GuestScreenshot.directoryName)/\(fileName)")
-
-        let managedPassword = try? library.guestCredentials.password()
-        let keys = try sshKeys.ensureKeyMaterial(password: password ?? managedPassword)
-        let result = try await GuestSSH.runElevatedCommand(state: state,
-                                                     user: user,
-                                                     command: GuestScreenshot.captureCommand(guestPath: guestPath),
-                                                     host: host,
-                                                     password: password,
-                                                     elevated: elevated,
-                                                     managedPassword: managedPassword,
-                                                     timeoutSeconds: timeout,
-                                                     keys: keys)
-        guard result.exitCode == 0 else {
-            let stderr = String(result.stderr.prefix(300))
-            throw LibraryError.io("screencapture exited with code \(result.exitCode)"
-                                  + (stderr.isEmpty ? "" : " — \(stderr)") + ". "
-                                  + GuestScreenshot.tccHint)
+        let host: String
+        if let override = arguments["host"]?.stringValue, !override.isEmpty {
+            host = override
+        } else if let leased = try? GuestSSH.leaseIPAddress(for: state) {
+            host = leased
+        } else {
+            throw LibraryError.io("No DHCP lease found for this state's MAC yet; "
+                + "wait for the guest to finish booting, or pass host=<IP>.")
         }
-        let data = (try? Data(contentsOf: hostURL)) ?? Data()
-        guard GuestScreenshot.isPlausiblePNG(data) else {
-            try? FileManager.default.removeItem(at: hostURL)
-            throw LibraryError.io("The guest did not produce a readable PNG at \(guestPath). "
-                                  + GuestScreenshot.tccHint)
+        guard let managedPassword = try? library.guestCredentials.password() else {
+            throw LibraryError.io("The managed guest password is unavailable; screenshot "
+                + "needs it to authenticate to the guest's Screen Sharing.")
         }
+        let timeout = arguments["timeout_seconds"]?.intValue
+            ?? VNCScreencaptureService.defaultTimeoutSeconds
+        let vncPassword = GuestProvisioningSteps.legacyVNCPassword(
+            managedPassword: managedPassword)
+
+        let png = try await Task.detached(priority: .utility) {
+            try VNCScreencaptureService.capturePNG(host: host,
+                                                   password: vncPassword,
+                                                   timeoutSeconds: timeout)
+        }.value
         return [
             .object([
                 "type": .string("image"),
                 "mimeType": .string("image/png"),
-                "data": .string(data.base64EncodedString()),
+                "data": .string(png.base64EncodedString()),
             ]),
             .object([
                 "type": .string("text"),
-                "text": .string("PNG, \(data.count) bytes. Host path: \(hostURL.path). "
-                                + "Guest path: \(guestPath)."),
+                "text": .string("PNG, \(png.count) bytes, captured over the guest's "
+                                + "Screen Sharing — no guest TCC, no host window."),
             ]),
         ]
     }
@@ -459,7 +511,7 @@ enum MCPTool {
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
-         .sshRun, .sshInfo, .screenshot, .readLog]
+         .sshRun, .sshInfo, .screenshot, .readLog, .provisioningStatus]
     }
 
     case listImages
@@ -474,6 +526,7 @@ enum MCPTool {
     case sshInfo
     case screenshot
     case readLog
+    case provisioningStatus
 
     var name: String {
         switch self {
@@ -489,6 +542,7 @@ enum MCPTool {
         case .sshInfo: return "ssh_info"
         case .screenshot: return "screenshot"
         case .readLog: return "read_log"
+        case .provisioningStatus: return "provisioning_status"
         }
     }
 
@@ -519,9 +573,11 @@ enum MCPTool {
         case .sshInfo:
             return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
         case .screenshot:
-            return "Capture a screenshot of a running VM state's guest desktop. Runs screencapture in the guest, writing into the Exchange share, and returns the PNG as image content plus its host and guest paths. The capture runs as the guest user's session by default (Screen Recording permission is per user session); set elevated=true to try the root context instead."
+            return "Capture a screenshot of a running VM state's guest desktop over the guest's own Screen Sharing service (legacy VNC on port 5900): the guest's system daemon does the capture, so no guest permissions and no host window are involved, and the PNG comes back as image content. Requires the post-setup step that enables Screen Sharing — call provisioning_status when the connection is refused."
         case .readLog:
             return "Read the app's event log: VM lifecycle events (starts, boots, restores, saves, stops, delegate transitions), session leases, and every MCP tool call with its outcome, plus errors. Use it to debug what actually happened after a failed call. Filters: level (info/warning/error), component (e.g. Virtualization, MCP, Library, MCP Server), since (ISO 8601 timestamp), limit (default 100). Entries are returned oldest first as JSON with ISO timestamps; passwords and archives are redacted."
+        case .provisioningStatus:
+            return "Post-setup provisioning status for VM states: which guest setup steps (managed SSH key, passwordless sudo, Screen Sharing enable, session hygiene) are completed, failed with reasons and hints, or pending. Pass state_id for one state; omit it for all states. Steps run automatically right after a state starts — this tool never triggers them; a failed step is retried on the next start."
         }
     }
 
@@ -568,11 +624,6 @@ enum MCPTool {
             required = [.string("state_id")]
         case .screenshot:
             properties["state_id"] = .object(["type": .string("string")])
-            properties["user"] = .object(["type": .string("string")])
-            properties["elevated"] = .object(["type": .string("boolean"),
-                                               "description": .string("Run screencapture as root via sudo (default false; the guest user's session is what Screen Recording permission is granted to).")])
-            properties["password"] = .object(["type": .string("string"),
-                                               "description": .string("SSH password override; the app's managed guest password is used when omitted.")])
             properties["host"] = .object(["type": .string("string"),
                                            "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
             properties["timeout_seconds"] = .object(["type": .string("number")])
@@ -587,6 +638,9 @@ enum MCPTool {
                                            "description": .string("Only entries at or after this ISO 8601 timestamp.")])
             properties["limit"] = .object(["type": .string("number"),
                                            "description": .string("Return at most the last this many matching entries (default 100).")])
+        case .provisioningStatus:
+            properties["state_id"] = .object(["type": .string("string"),
+                                              "description": .string("One state's status; all states when omitted.")])
         }
 
         var schema: [String: JSONValue] = [

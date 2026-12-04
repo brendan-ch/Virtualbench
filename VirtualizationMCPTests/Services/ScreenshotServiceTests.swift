@@ -40,7 +40,9 @@ final class ScreenshotServiceTests: XCTestCase {
         let schema = tool.inputSchema.objectValue
         let properties = try XCTUnwrap(schema?["properties"]?.objectValue)
         XCTAssertNotNil(properties["state_id"])
-        XCTAssertNotNil(properties["elevated"])
+        XCTAssertNotNil(properties["host"])
+        XCTAssertNil(properties["user"])
+        XCTAssertNil(properties["elevated"])
         XCTAssertEqual(tool.inputSchema.objectValue?["required"]?.arrayValue?
             .compactMap { $0.stringValue }, ["state_id"])
     }

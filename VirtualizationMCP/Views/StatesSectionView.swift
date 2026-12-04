@@ -5,8 +5,8 @@ import SwiftUI
 struct StatesSectionView: View {
     @State private var model: ViewModel
 
-    init(library: LibraryStore) {
-        _model = State(wrappedValue: ViewModel(library: library))
+    init(library: LibraryStore, vmManager: VMManagerService) {
+        _model = State(wrappedValue: ViewModel(library: library, vmManager: vmManager))
     }
 
     var body: some View {
@@ -87,6 +87,7 @@ extension StatesSectionView {
         var renameText = ""
         private(set) var images: [VMImageEntity] = []
         private(set) var states: [VMStateEntity] = []
+        private(set) var runStates: [UUID: VMRunState] = [:]
         private(set) var errorMessage: String?
         private(set) var createTarget: VMImageEntity?
         private(set) var editTarget: VMStateEntity?
@@ -95,12 +96,18 @@ extension StatesSectionView {
         private(set) var resetTarget: VMStateEntity?
 
         let library: LibraryStore
+        let vmManager: VMManagerService
         private var cancellables: Set<AnyCancellable> = []
 
-        init(library: LibraryStore) {
+        init(library: LibraryStore, vmManager: VMManagerService) {
             self.library = library
+            self.vmManager = vmManager
             images = library.library.images
             states = library.library.states
+            runStates = vmManager.runStates
+            vmManager.$runStates
+                .sink { [weak self] in self?.runStates = $0 }
+                .store(in: &cancellables)
             library.$library
                 .sink { [weak self] catalog in
                     self?.images = catalog.images
@@ -114,7 +121,7 @@ extension StatesSectionView {
         }
 
         func isRunning(_ stateID: UUID) -> Bool {
-            library.isStateRunning(stateID)
+            runStates[stateID]?.isActive ?? false
         }
 
         func beginCreate(from image: VMImageEntity) {
@@ -242,6 +249,7 @@ private struct StateRow: View {
 }
 
 #Preview("States") {
-    StatesSectionView(library: previewLibrary())
+    let library = previewLibrary()
+    StatesSectionView(library: library, vmManager: VMManagerService(library: library))
         .frame(width: 780, height: 560)
 }
