@@ -6,6 +6,7 @@ struct VirtualizationMCPApp: App {
     @StateObject private var vmManager: VMManagerService
     @StateObject private var serverSettings: MCPServerSettingsStore
     @StateObject private var mcpServer: MCPServerService
+    private let launchItem = LaunchItemService()
 
     init() {
         let store = LibraryStore(baseDirectory: LibraryStore.defaultBaseDirectory)
@@ -36,6 +37,7 @@ struct VirtualizationMCPApp: App {
                 .frame(minWidth: 640, minHeight: 420)
         }
         .defaultSize(width: 780, height: 560)
+        .defaultLaunchBehavior(.suppressed)
 
         WindowGroup(id: "vm-display", for: UUID.self) { $displayStateID in
             if let stateID = displayStateID {
@@ -46,6 +48,8 @@ struct VirtualizationMCPApp: App {
 
         Settings {
             TabView {
+                GeneralSettingsView(launchItem: launchItem)
+                    .tabItem { Label("General", systemImage: "gearshape") }
                 ServerSettingsView(server: mcpServer, settings: serverSettings)
                     .tabItem { Label("Server", systemImage: "server.rack") }
                 DebugLogView()
