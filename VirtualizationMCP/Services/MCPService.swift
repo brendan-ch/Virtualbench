@@ -136,7 +136,7 @@ final class MCPService {
         case .startVM: return textContent(try await runStartVM(arguments))
         case .stopVM: return textContent(try await runStopVM(arguments))
         case .uploadProject: return textContent(try runUploadProject(arguments))
-        case .attachProject: return textContent(try runAttachProject(arguments))
+        case .attachProject: return textContent(try await runAttachProject(arguments))
         case .detachProject: return textContent(try runDetachProject(arguments))
         case .listProjects: return textContent(try runListProjects())
         case .sshRun: return textContent(try await runSSHRun(arguments))
@@ -278,10 +278,10 @@ final class MCPService {
                + ProjectExchangeService.guestPath(for: "Uploads/\(target.lastPathComponent)")
     }
 
-    private func runAttachProject(_ arguments: [String: JSONValue]) throws -> String {
+    private func runAttachProject(_ arguments: [String: JSONValue]) async throws -> String {
         let name = try stringArgument(arguments["name"], "name")
         let hostPath = arguments["host_path"]?.stringValue
-        let guestPath = try exchange.attachProject(
+        let guestPath = try await exchange.attachProject(
             name: name,
             hostPath: hostPath.map { URL(fileURLWithPath: $0) })
         return "Attached \u{201C}\(name)\u{201D}. Guest path: \(guestPath)"
@@ -563,7 +563,7 @@ enum MCPTool {
         case .uploadProject:
             return "Upload the exact state of a project as a base64-encoded tar (optionally gzipped) archive; it is materialized into the shared Exchange directory visible to VMs."
         case .attachProject:
-            return "Attach a project to the shared directory by symlink: either a previously uploaded project (no host_path) or a directory path on this machine (host_path). No files are copied."
+            return "Attach a project to the shared directory via symlink: either a previously uploaded project (no host_path) or a host directory path (host_path), which is first cloned copy-on-write into Exchange/Uploads so the guest can follow the attachment. Guests see it at /Volumes/vmex/Exchange/Projects/<name>."
         case .detachProject:
             return "Remove a project attachment from the shared directory."
         case .listProjects:
