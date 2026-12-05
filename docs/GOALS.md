@@ -100,6 +100,10 @@ DONE WHEN:
   record bookkeeping, and the RFB wire-protocol pieces.
 - [ ] macOS < 27 states report "not provisionable", not failed.
 
+## Dogfooding findings (2026-12-04): full Xcode install + macOS UI tests in a
+# guest — see `docs/UI-TESTS-IN-GUEST.md` (attach_project symlink bug, SSH vs
+# GUI-session launch requirement, Gatekeeper provisioning, save/restore ✅).
+
 ## On-disk layout
 
 ```
