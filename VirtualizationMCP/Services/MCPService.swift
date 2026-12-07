@@ -141,6 +141,7 @@ final class MCPService {
         case .listProjects: return textContent(try runListProjects())
         case .sshRun: return textContent(try await runSSHRun(arguments))
         case .sshInfo: return textContent(try await runSSHInfo(arguments))
+        case .vmIP: return textContent(try await runVMIP(arguments))
         case .screenshot: return try await runScreenshot(arguments)
         case .readLog: return textContent(try runReadLog(arguments))
         case .provisioningStatus: return textContent(try runProvisioningStatus(arguments))
@@ -384,12 +385,13 @@ final class MCPService {
         }
         let running = vmManager.runState(for: stateID).isActive
         let mac = VMConfigurationBuilder.guestMACAddressString(for: state)
+        let keys = try sshKeys.ensureKeyMaterial(password: nil)
         var address: String?
-        var leaseErrorDescription: String?
+        var addressErrorDescription: String?
         do {
-            address = try GuestSSH.leaseIPAddress(for: state)
+            address = try await GuestSSH.resolveGuestAddress(for: state, keys: keys)
         } catch {
-            leaseErrorDescription = (error as? GuestSSHError)?.errorDescription
+            addressErrorDescription = (error as? GuestSSHError)?.errorDescription
                 ?? error.localizedDescription
         }
         let publicKey = try sshKeys.publicKeyBody()
@@ -414,11 +416,54 @@ final class MCPService {
                 + "the managed password via askpass."),
         ]
         if address == nil {
-            entry["guest_ip_hint"] = .string(leaseErrorDescription
-                ?? "No DHCP lease found yet for this MAC. Wait for the guest to finish booting "
-                   + "and retry, or read the IP inside the guest and pass host=<IP> to ssh_run.")
+            entry["guest_ip_hint"] = .string(addressErrorDescription
+                ?? "No DHCP lease or reachable guest found yet for this MAC. Wait for the "
+                   + "guest to finish booting and retry, or read the IP inside the guest "
+                   + "and pass host=<IP> to ssh_run.")
         }
         return JSONValue.object(entry).encodedString
+    }
+
+    // MARK: - Guest IP
+
+    /// Resolves a running state's guest IP: the DHCP lease keyed by the
+    /// state's MAC, with the NAT-subnet probe as fallback. The agent never
+    /// needs a host-side command or an in-guest lookup.
+    private func runVMIP(_ arguments: [String: JSONValue]) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard vmManager.runState(for: stateID).isActive else {
+            throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
+        }
+        let mac = VMConfigurationBuilder.guestMACAddressString(for: state)
+        if let leased = try? GuestSSH.leaseIPAddress(for: state) {
+            return Self.vmIPEntry(stateID: stateID, name: state.name, mac: mac,
+                                  address: leased, source: "dhcp-lease")
+        }
+        let keys = try sshKeys.ensureKeyMaterial(password: nil)
+        do {
+            let probed = try await GuestSSH.probeGuestAddress(keys: keys)
+            return Self.vmIPEntry(stateID: stateID, name: state.name, mac: mac,
+                                  address: probed, source: "nat-probe")
+        } catch {
+            throw LibraryError.io(
+                "No guest IP found yet for state \(state.name) (MAC \(mac)): "
+                    + "no DHCP lease and no attributable guest on the NAT subnet. "
+                    + "The guest may still be booting — retry in a moment.")
+        }
+    }
+
+    private static func vmIPEntry(stateID: UUID, name: String, mac: String,
+                                  address: String, source: String) -> String {
+        JSONValue.object([
+            "state_id": .string(stateID.uuidString),
+            "state_name": .string(name),
+            "guest_mac": .string(mac),
+            "guest_ip": .string(address),
+            "source": .string(source),
+        ]).encodedString
     }
 
     // MARK: - Screenshot
@@ -511,7 +556,7 @@ enum MCPTool {
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
-         .sshRun, .sshInfo, .screenshot, .readLog, .provisioningStatus]
+         .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus]
     }
 
     case listImages
@@ -524,6 +569,7 @@ enum MCPTool {
     case listProjects
     case sshRun
     case sshInfo
+    case vmIP
     case screenshot
     case readLog
     case provisioningStatus
@@ -540,6 +586,7 @@ enum MCPTool {
         case .listProjects: return "list_projects"
         case .sshRun: return "ssh_run"
         case .sshInfo: return "ssh_info"
+        case .vmIP: return "vm_ip"
         case .screenshot: return "screenshot"
         case .readLog: return "read_log"
         case .provisioningStatus: return "provisioning_status"
@@ -571,7 +618,9 @@ enum MCPTool {
         case .sshRun:
             return "Run a shell command inside a running VM state's guest over SSH and get its exit code plus stdout/stderr. Commands run as root by default (passwordless sudo, self-installed on first use); set elevated=false to run as the user. Authenticates with the app's managed key or managed password; the guest's IP is resolved automatically; pass host to override."
         case .sshInfo:
-            return "SSH connection details for a VM state: guest IP (from its DHCP lease), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
+            return "SSH connection details for a VM state: guest IP (DHCP lease, NAT-subnet probe fallback), MAC address, managed agent credentials, the app's public key, and what (if anything) still needs manual setup in the guest."
+        case .vmIP:
+            return "Get a running VM state's guest IP address given its state ID: resolved from the system DHCP lease keyed by the state's MAC address, with a NAT-subnet probe as fallback. No host-side commands or in-guest lookups are needed."
         case .screenshot:
             return "Capture a screenshot of a running VM state's guest desktop over the guest's own Screen Sharing service (legacy VNC on port 5900): the guest's system daemon does the capture, so no guest permissions and no host window are involved, and the PNG comes back as image content. Requires the post-setup step that enables Screen Sharing — call provisioning_status when the connection is refused."
         case .readLog:
@@ -620,6 +669,9 @@ enum MCPTool {
             properties["timeout_seconds"] = .object(["type": .string("number")])
             required = [.string("state_id"), .string("command")]
         case .sshInfo:
+            properties["state_id"] = .object(["type": .string("string")])
+            required = [.string("state_id")]
+        case .vmIP:
             properties["state_id"] = .object(["type": .string("string")])
             required = [.string("state_id")]
         case .screenshot:
