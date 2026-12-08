@@ -200,4 +200,42 @@ final class GuestSSHInvocationTests: XCTestCase {
             "sudo: a password is required\nsudo: unable to initialize policy plugin"))
         XCTAssertFalse(GuestSSH.sudoNeedsPassword("some other failure"))
     }
+
+    func testHostKeyChangedDetectsStaleEntryBanner() {
+        let banner = """
+        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+        @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+        Offending ED25519 key in /Users/x/Library/known_hosts:2
+        Host key for 192.168.64.17 has changed and you have requested strict checking.
+        Host key verification failed.
+        """
+        XCTAssertTrue(GuestSSH.hostKeyChanged(banner))
+        XCTAssertFalse(GuestSSH.hostKeyChanged("Permission denied (publickey)."))
+        XCTAssertFalse(GuestSSH.hostKeyChanged(""))
+    }
+
+    func testPurgeHostKeyArgumentsRemoveEntryForHost() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vmcp-ssh-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let knownHosts = directory.appendingPathComponent("known_hosts")
+        try """
+        192.168.64.3 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHN0YXk=
+        192.168.64.17 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHN0YWxl
+        """
+            .write(to: knownHosts, atomically: true, encoding: .utf8)
+
+        let arguments = GuestSSH.purgeHostKeyArguments(host: "192.168.64.17",
+                                                       knownHostsURL: knownHosts)
+        XCTAssertEqual(arguments, ["/usr/bin/ssh-keygen", "-R", "192.168.64.17",
+                                   "-f", knownHosts.path])
+        let outcome = try await GuestSSH.execute(arguments: arguments,
+                                                 environment: [:], timeout: 10)
+        XCTAssertEqual(outcome.exitCode, 0)
+        let remaining = try String(contentsOf: knownHosts, encoding: .utf8)
+        XCTAssertFalse(remaining.contains("192.168.64.17"))
+        XCTAssertTrue(remaining.contains("192.168.64.3"))
+    }
 }

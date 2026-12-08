@@ -295,7 +295,9 @@ enum GuestSSH {
     /// passwordless auth, ssh runs directly (BatchMode). Otherwise the
     /// password is answered through OpenSSH's askpass helper
     /// (`SSH_ASKPASS_REQUIRE=force`), whose script echoes `VMCP_PASSWORD`
-    /// so the password never appears in argv.
+    /// so the password never appears in argv. A changed guest host key
+    /// heals itself: the stale known-hosts entry is removed and the
+    /// command retried once.
     static func runCommand(state: VMStateEntity,
                     user: String,
                     command: String,
@@ -314,9 +316,25 @@ enum GuestSSH {
                                             command: command, keys: keys)
         let environment = Self.buildEnvironment(password: password, askpassURL: keys.askpassURL)
 
-        let outcome = try await Self.execute(arguments: arguments,
+        var outcome = try await Self.execute(arguments: arguments,
                                              environment: environment,
                                              timeout: TimeInterval(timeout))
+        if !outcome.timedOut,
+           Self.hostKeyChanged(String(decoding: outcome.stderr, as: UTF8.self)) {
+            EventLogService.shared.log(
+                "SSH",
+                "Guest \(resolvedHost) presented a changed host key; removing the "
+                    + "stale known-hosts entry and retrying.",
+                level: .warning, stateID: state.id)
+            _ = try? await Self.execute(
+                arguments: Self.purgeHostKeyArguments(host: resolvedHost,
+                                                      knownHostsURL: keys.knownHostsURL),
+                environment: ProcessInfo.processInfo.environment,
+                timeout: 10)
+            outcome = try await Self.execute(arguments: arguments,
+                                             environment: environment,
+                                             timeout: TimeInterval(timeout))
+        }
         if outcome.timedOut {
             throw GuestSSHError.timeout(seconds: timeout)
         }
@@ -387,6 +405,21 @@ enum GuestSSH {
     /// True when `sudo -n` refused to run because a password would be needed.
     nonisolated static func sudoNeedsPassword(_ stderr: String) -> Bool {
         stderr.contains("a password is required")
+    }
+
+    /// True when ssh refused the connection because the guest's host key no
+    /// longer matches the recorded entry. Guests regenerate host keys across
+    /// OS reinstalls and upgrades, and NAT addresses are reused by later
+    /// states, so a changed key is a lifecycle event, not an attack.
+    nonisolated static func hostKeyChanged(_ stderr: String) -> Bool {
+        stderr.contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
+    }
+
+    /// Pure argv construction for tests: removes every known-hosts entry for
+    /// `host` with the tool OpenSSH ships for exactly this purpose.
+    nonisolated static func purgeHostKeyArguments(host: String,
+                                                  knownHostsURL: URL) -> [String] {
+        ["/usr/bin/ssh-keygen", "-R", host, "-f", knownHostsURL.path]
     }
 
     /// Wraps a command in root execution. With no password the command runs
