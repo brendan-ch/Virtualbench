@@ -466,11 +466,11 @@ final class MCPService {
 
     // MARK: - Screenshot
 
-    /// Captures the guest's screen over the guest's own Screen Sharing
-    /// service (Apple account login with a legacy VNC fallback): the guest's
-    /// privileged daemon does the capture, so no guest TCC permission and no
-    /// host window are involved. Requires the provisioning step that enables
-    /// Screen Sharing.
+    /// Captures the guest's screen. The guest path logs into the guest's own
+    /// Screen Sharing (Apple account login, legacy VNC fallback), which needs
+    /// the guest booted and provisioned; when that path is unusable the tool
+    /// falls back to the host-side framebuffer through Apple's private VZ
+    /// VNC server, which needs nothing from the guest at all.
     private func runScreenshot(_ arguments: [String: JSONValue]) async throws -> [JSONValue] {
         let stateID = try uuidArgument(arguments["state_id"])
         guard let state = library.state(withID: stateID) else {
@@ -479,18 +479,19 @@ final class MCPService {
         guard vmManager.runState(for: stateID).isActive else {
             throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
         }
-        let host: String
+        var guestUnreachable: Error?
+        let host: String?
         if let override = arguments["host"]?.stringValue, !override.isEmpty {
             host = override
         } else if let leased = try? GuestSSH.leaseIPAddress(for: state) {
             host = leased
-        } else {
-            let keys = try sshKeys.ensureKeyMaterial(password: nil)
-            guard let probed = try? await GuestSSH.probeGuestAddress(keys: keys) else {
-                throw LibraryError.io("No guest address found yet for this state; "
-                    + "wait for the guest to finish booting, or pass host=<IP>.")
-            }
+        } else if let probed = try? await GuestSSH.probeGuestAddress(
+            keys: try sshKeys.ensureKeyMaterial(password: nil)) {
             host = probed
+        } else {
+            guestUnreachable = LibraryError.io("No guest address found yet for this state; "
+                + "the guest may still be booting.")
+            host = nil
         }
         guard let managedPassword = try? library.guestCredentials.password() else {
             throw LibraryError.io("The managed guest password is unavailable; screenshot "
@@ -500,13 +501,45 @@ final class MCPService {
             ?? VNCScreencaptureService.defaultTimeoutSeconds
         let username = GuestCredentialsStore.guestUsername
 
-        let png = try await Task.detached(priority: .utility) {
-            try VNCScreencaptureService.capturePNG(host: host,
-                                                   username: username,
-                                                   password: managedPassword,
-                                                   timeoutSeconds: timeout)
-        }.value
-        return [
+        if let host {
+            do {
+                let png = try await Task.detached(priority: .utility) {
+                    try VNCScreencaptureService.capturePNG(host: host,
+                                                           username: username,
+                                                           password: managedPassword,
+                                                           timeoutSeconds: timeout)
+                }.value
+                return Self.screenshotContent(png)
+            } catch {
+                guestUnreachable = error
+            }
+        }
+        guard let machine = vmManager.machine(for: stateID),
+              let server = VNCScreencaptureService.startHostServer(
+                  machine: machine,
+                  vncPassword: String(managedPassword.prefix(8))) else {
+            throw guestUnreachable
+                ?? LibraryError.io("The guest is unreachable and the host-side framebuffer "
+                    + "server is unavailable.")
+        }
+        let png: Data
+        do {
+            png = try await Task.detached(priority: .utility) {
+                try VNCScreencaptureService.capturePNG(via: server, timeoutSeconds: timeout)
+            }.value
+        } catch {
+            server.stop()
+            throw error
+        }
+        server.stop()
+        EventLogService.shared.log("MCP",
+            "screenshot fell back to the host-side framebuffer server",
+            level: .warning, stateID: stateID)
+        return Self.screenshotContent(png)
+    }
+
+    private static func screenshotContent(_ png: Data) -> [JSONValue] {
+        [
             .object([
                 "type": .string("image"),
                 "mimeType": .string("image/png"),
@@ -625,7 +658,7 @@ enum MCPTool {
         case .vmIP:
             return "Get a running VM state's guest IP address given its state ID: resolved from the system DHCP lease keyed by the state's MAC address, with a NAT-subnet probe as fallback. No host-side commands or in-guest lookups are needed."
         case .screenshot:
-            return "Capture a screenshot of a running VM state's guest desktop over the guest's own Screen Sharing service on port 5900: the guest's system daemon does the capture, so no guest permissions and no host window are involved, and the PNG comes back as image content. Logs in with the managed guest account (Apple's Diffie-Hellman exchange), falling back to the legacy VNC password for older guests. Requires the post-setup step that enables Screen Sharing — call provisioning_status when the connection is refused."
+            return "Capture a screenshot of a running VM state's guest desktop. The guest path logs into the guest's own Screen Sharing (Apple's Diffie-Hellman account login, legacy VNC password fallback); when that is unusable the tool serves the host-side framebuffer through Apple's private VNC server. Either way the PNG comes back as image content with no guest TCC grant and no host window. Requires the post-setup step that enables Screen Sharing — call provisioning_status when the connection is refused."
         case .readLog:
             return "Read the app's event log: VM lifecycle events (starts, boots, restores, saves, stops, delegate transitions), session leases, and every MCP tool call with its outcome, plus errors. Use it to debug what actually happened after a failed call. Filters: level (info/warning/error), component (e.g. Virtualization, MCP, Library, MCP Server), since (ISO 8601 timestamp), limit (default 100). Entries are returned oldest first as JSON with ISO timestamps; passwords and archives are redacted."
         case .provisioningStatus:
