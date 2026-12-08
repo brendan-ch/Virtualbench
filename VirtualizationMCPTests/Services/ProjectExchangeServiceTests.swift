@@ -24,7 +24,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try "hello".write(to: worktree.appendingPathComponent("README.txt"),
                           atomically: true, encoding: .utf8)
 
-        let guestPath = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+        let guestPath = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
 
         XCTAssertEqual(guestPath, ProjectExchangeService.guestPath(for: "Projects/worktree"))
         let upload = exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true)
@@ -47,7 +47,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
                           atomically: true, encoding: .utf8)
 
         do {
-            _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+            _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
             XCTFail("attaching without a covering grant should fail")
         } catch let error as LibraryError {
             guard case .io(let message) = error else {
@@ -69,7 +69,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try grants.addGrant(url: foreign)
 
         do {
-            _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+            _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
             XCTFail("attaching under a foreign grant should fail")
         } catch let error as LibraryError {
             guard case .io(let message) = error else {
@@ -79,6 +79,24 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
                           "message should explain the grant: \(message)")
         }
         XCTAssertEqual(exchange.listProjects(), [])
+    }
+
+    func testAttachTildeHostPathResolvesThroughGrantAndClones() async throws {
+        let source = baseDirectory.appendingPathComponent("Source", isDirectory: true)
+        let project = source.appendingPathComponent("Timestamp", isDirectory: true)
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        try "hello".write(to: project.appendingPathComponent("README.txt"),
+                          atomically: true, encoding: .utf8)
+        try grants.addGrant(url: source)
+
+        let guestPath = try await exchange.attachProject(name: "tildeproj",
+                                                         hostPath: "~/Source/Timestamp")
+
+        XCTAssertEqual(guestPath, ProjectExchangeService.guestPath(for: "Projects/tildeproj"))
+        let upload = exchange.uploadsURL.appendingPathComponent("tildeproj", isDirectory: true)
+        XCTAssertEqual(try String(
+            contentsOf: upload.appendingPathComponent("README.txt"),
+            encoding: .utf8), "hello")
     }
 
     func testAttachUploadedProjectUsesRelativeSymlink() async throws {
@@ -99,7 +117,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         _ = try exchange.uploadProject(name: "demo",
                                        archiveData: try makeArchive(files: ["demo.swift"]))
         let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
-        _ = try await exchange.attachProject(name: "demo", hostPath: upload)
+        _ = try await exchange.attachProject(name: "demo", hostPath: upload.path)
 
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: upload.path),
                        ["demo.swift"])
@@ -111,7 +129,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try? grantBaseDirectory()
         do {
             _ = try await exchange.attachProject(name: "uploads-copy",
-                                                 hostPath: exchange.uploadsURL)
+                                                 hostPath: exchange.uploadsURL.path)
             XCTFail("attaching a directory that contains the uploads directory should fail")
         } catch {
             XCTAssertTrue(error is LibraryError)
@@ -125,7 +143,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try "x".write(to: file, atomically: true, encoding: .utf8)
 
         do {
-            _ = try await exchange.attachProject(name: "file", hostPath: file)
+            _ = try await exchange.attachProject(name: "file", hostPath: file.path)
             XCTFail("attaching a regular file should fail")
         } catch {
             XCTAssertTrue(error is LibraryError)
@@ -138,11 +156,11 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         try "v1".write(to: worktree.appendingPathComponent("version.txt"),
                        atomically: true, encoding: .utf8)
-        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
 
         try "v2".write(to: worktree.appendingPathComponent("version.txt"),
                        atomically: true, encoding: .utf8)
-        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
 
         let upload = exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true)
         XCTAssertEqual(try String(contentsOf: upload.appendingPathComponent("version.txt"),
@@ -156,7 +174,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try grantBaseDirectory()
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
-        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
         try FileManager.default.removeItem(
             at: exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true))
 
@@ -169,11 +187,11 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try grantBaseDirectory()
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
-        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
         try FileManager.default.removeItem(
             at: exchange.uploadsURL.appendingPathComponent("worktree", isDirectory: true))
 
-        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+        _ = try await exchange.attachProject(name: "worktree", hostPath: worktree.path)
         XCTAssertEqual(exchange.listProjects(), ["worktree"])
     }
 
@@ -181,7 +199,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
         try? grantBaseDirectory()
         let missing = baseDirectory.appendingPathComponent("missing", isDirectory: true)
         do {
-            _ = try await exchange.attachProject(name: "missing", hostPath: missing)
+            _ = try await exchange.attachProject(name: "missing", hostPath: missing.path)
             XCTFail("attaching a missing directory should fail")
         } catch {
             XCTAssertTrue(error is LibraryError)

@@ -282,9 +282,7 @@ final class MCPService {
     private func runAttachProject(_ arguments: [String: JSONValue]) async throws -> String {
         let name = try stringArgument(arguments["name"], "name")
         let hostPath = arguments["host_path"]?.stringValue
-        let guestPath = try await exchange.attachProject(
-            name: name,
-            hostPath: hostPath.map { URL(fileURLWithPath: $0) })
+        let guestPath = try await exchange.attachProject(name: name, hostPath: hostPath)
         return "Attached \u{201C}\(name)\u{201D}. Guest path: \(guestPath)"
     }
 

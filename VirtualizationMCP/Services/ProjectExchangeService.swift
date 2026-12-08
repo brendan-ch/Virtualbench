@@ -70,11 +70,13 @@ final class ProjectExchangeService {
     /// actor because a real worktree can take minutes to copy. A host path
     /// must be covered by a user grant (see GrantedAccessStore): the sandbox
     /// has no access to arbitrary host folders, and the security scope of
-    /// the covering grant is held for exactly the duration of the clone.
-    func attachProject(name: String, hostPath: URL? = nil) async throws -> String {
+    /// the covering grant is held for exactly the duration of the clone. The
+    /// path is kept as the caller's raw string — converting to a URL first
+    /// would expand a leading `~` against the container home.
+    func attachProject(name: String, hostPath: String? = nil) async throws -> String {
         let cleanName = try sanitizedProjectName(name)
         if let hostPath {
-            let covered = try grants.coveringGrant(forHostPath: hostPath.path)
+            let covered = try grants.coveringGrant(forHostPath: hostPath)
             let source = covered.sourceURL
             let uploads = uploadsURL
             let isAccessing = covered.scopeURL.startAccessingSecurityScopedResource()
