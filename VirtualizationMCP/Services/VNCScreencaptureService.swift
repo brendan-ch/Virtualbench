@@ -1,16 +1,22 @@
 import AppKit
 import Foundation
-import ObjectiveC
 import Security
-import Virtualization
 
-/// Captures a running guest's screen. The guest path speaks the guest's own
-/// Screen Sharing on port 5900 using the account login Apple's own clients
-/// use (security type 30, the Diffie-Hellman credentials exchange), with the
-/// legacy VNC DES ladder as fallback for guests that still accept a VNC
-/// password. The host path serves the same framebuffer Apple's private
-/// in-framework VNC server (`_VZVNCServer`) reads, for guests whose own
-/// Screen Sharing is unusable. Both are blocking; call off the main actor.
+/// Captures a running guest's screen through the guest's own Screen Sharing
+/// service: a blocking RFB (VNC) exchange on the guest's port 5900, using the
+/// account login Apple's own clients speak (security type 30, the
+/// Diffie-Hellman credentials exchange) with the legacy VNC DES ladder as
+/// fallback for guests that still accept a VNC password. The guest's
+/// privileged screensharing daemon performs the capture, so no TCC grant
+/// exists to obtain, no host window opens, and the host app needs no
+/// permissions. Blocking; call off the main actor.
+///
+/// A third route — Apple's private in-framework `_VZVNCServer` (what tart's
+/// --vnc-experimental serves) — was prototyped and dropped: on macOS 27
+/// hosts its security handshake fails with `Permission denied` inside a
+/// bundled app and it asserts and kills hosting processes when clients
+/// connect; the community (tart, testanyware, proxmacs) abandoned it for
+/// guest-side Screen Sharing for the same reason.
 nonisolated enum VNCScreencaptureService {
     nonisolated enum CaptureError: LocalizedError, Equatable {
         case invalidHost
@@ -22,7 +28,6 @@ nonisolated enum VNCScreencaptureService {
         case protocolError(String)
         case unsupportedPixelFormat
         case pngEncodingFailed
-        case hostServerUnavailable
 
         var errorDescription: String? {
             switch self {
@@ -50,9 +55,6 @@ nonisolated enum VNCScreencaptureService {
                 return "The guest's Screen Sharing sent a pixel format the capture cannot decode."
             case .pngEncodingFailed:
                 return "The captured frame could not be encoded as PNG."
-            case .hostServerUnavailable:
-                return "Apple's private host-side VNC server is unavailable on this "
-                    + "system; the capture cannot fall back to the host framebuffer."
             }
         }
     }
@@ -93,145 +95,10 @@ nonisolated enum VNCScreencaptureService {
         return try captureFramePNG(fd: fd)
     }
 
-    /// One-shot capture from the host side, for guests whose own Screen
-    /// Sharing is unusable: the caller has already started Apple's private
-    /// in-framework VNC server (`_VZVNCServer`, the server tart's
-    /// --vnc-experimental runs) against the running machine; this captures
-    /// one frame from the host-side framebuffer over it. No guest service,
-    /// account, or permission is involved. Blocking; call off the main actor.
-    nonisolated static func capturePNG(via handle: HostServerHandle,
-                                       timeoutSeconds: Int = defaultTimeoutSeconds) throws -> Data {
-        let clampedTimeout = min(max(timeoutSeconds, 1), 900)
-        let deadline = Date().addingTimeInterval(5)
-        var serverPort = handle.port()
-        while serverPort == 0 {
-            if Date() > deadline {
-                Self.note("host framebuffer server never reported a port")
-                throw CaptureError.hostServerUnavailable
-            }
-            Thread.sleep(forTimeInterval: 0.05)
-            serverPort = handle.port()
-        }
-        Self.note("host framebuffer server on port \(serverPort)")
-        do {
-            let fd = try openLegacyVNCAuthenticated(host: "127.0.0.1",
-                                                   port: serverPort,
-                                                   password: handle.password,
-                                                   timeoutSeconds: clampedTimeout)
-            defer { close(fd) }
-            return try captureFramePNG(fd: fd)
-        } catch {
-            Self.note("host framebuffer capture failed: \(error.localizedDescription)")
-            throw error
-        }
-    }
-
     /// Diagnostics from a background capture hop back to the event log.
     nonisolated static func note(_ message: String) {
         Task { @MainActor in
             EventLogService.shared.log("Screenshot", message, level: .warning)
-        }
-    }
-
-    /// The authenticated remainder of either capture path: ClientInit,
-    /// ServerInit, one full framebuffer request, raw decode, PNG encode.
-    nonisolated private static func captureFramePNG(fd: Int32) throws -> Data {
-        try sendAll(fd, RFBProtocol.clientInit())
-        let serverInit = try readExactly(fd, count: 24)
-        guard let server = RFBProtocol.parseServerInit(serverInit) else {
-            throw CaptureError.protocolError("malformed ServerInit")
-        }
-        let nameLength = u32([UInt8](serverInit.subdata(in: 20..<24)))
-        if nameLength > 0 {
-            _ = try readExactly(fd, count: Int(nameLength))
-        }
-
-        try sendAll(fd, RFBProtocol.setEncodingsRaw())
-        try sendAll(fd, RFBProtocol.framebufferUpdateRequest(width: server.width,
-                                                              height: server.height))
-
-        let rects = try readFramebufferUpdate(fd: fd, format: server.format)
-        guard !rects.isEmpty else {
-            throw CaptureError.protocolError("no framebuffer rectangles arrived")
-        }
-        guard let rgba = RFBProtocol.rgbaFramebuffer(width: server.width,
-                                                      height: server.height,
-                                                      rects: rects,
-                                                      format: server.format) else {
-            throw CaptureError.unsupportedPixelFormat
-        }
-        return try pngData(width: Int(server.width), height: Int(server.height), rgba: rgba)
-    }
-
-    // MARK: - Host-side private VNC server
-
-    /// Starts Apple's private in-framework VNC server on the running machine.
-    /// Main-actor like the rest of the machine's lifecycle handling. The
-    /// class is not in the public headers, so it is reached through the
-    /// runtime's own messaging entry point — Swift blocks `NSObject.alloc()`
-    /// and `perform` only goes up to two arguments — and `nil` comes back
-    /// when Apple removes the class.
-    @MainActor
-    static func startHostServer(machine: VZVirtualMachine, vncPassword: String) -> HostServerHandle? {
-        guard let serverClass = NSClassFromString("_VZVNCServer"),
-              let configurationClass = NSClassFromString("_VZVNCAuthenticationSecurityConfiguration"),
-              let msgSend = dlsym(dlopen(nil, 0), "objc_msgSend") else {
-            return nil
-        }
-        let sendAlloc = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector) -> AnyObject).self)
-        let sendInitOne = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector, AnyObject) -> AnyObject).self)
-        let sendInitThree = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector, AnyObject, AnyObject, AnyObject) -> AnyObject).self)
-        let sendOneVoid = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector, AnyObject) -> Void).self)
-        let sendVoid = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector) -> Void).self)
-
-        guard let configurationResult = sendInitOne(
-                  sendAlloc(configurationClass, NSSelectorFromString("alloc")),
-                  NSSelectorFromString("initWithPassword:"),
-                  vncPassword as NSString) as? NSObject,
-              let serverResult = sendInitThree(
-                  sendAlloc(serverClass, NSSelectorFromString("alloc")),
-                  NSSelectorFromString("initWithPort:queue:securityConfiguration:"),
-                  NSNumber(value: 0),
-                  DispatchQueue.global(),
-                  configurationResult) as? NSObject else {
-            return nil
-        }
-        sendOneVoid(serverResult, NSSelectorFromString("setVirtualMachine:"), machine)
-        if let devices = machine.perform(NSSelectorFromString("graphicsDevices"))?
-            .takeUnretainedValue() as? [NSObject],
-            let device = devices.first,
-            let displays = device.perform(NSSelectorFromString("displays"))?
-                .takeUnretainedValue() as? [NSObject],
-            let display = displays.first {
-            sendOneVoid(serverResult, NSSelectorFromString("setGraphicsDisplay:"), display)
-        }
-        sendVoid(serverResult, NSSelectorFromString("start"))
-        return HostServerHandle(server: serverResult, password: vncPassword)
-    }
-
-    /// The running private VNC server behind a `Sendable` face: the socket
-    /// work runs on a detached task while the server itself was created on
-    /// the main actor.
-    final class HostServerHandle: @unchecked Sendable {
-        private let server: NSObject
-        let password: String
-
-        nonisolated init(server: NSObject, password: String) {
-            self.server = server
-            self.password = password
-        }
-
-        /// The assigned port, or 0 while the server has not reported one.
-        nonisolated func port() -> UInt16 {
-            guard let msgSend = dlsym(dlopen(nil, 0), "objc_msgSend") else { return 0 }
-            let sendPort = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector) -> UInt16).self)
-            return sendPort(server, NSSelectorFromString("port"))
-        }
-
-        nonisolated func stop() {
-            guard let msgSend = dlsym(dlopen(nil, 0), "objc_msgSend") else { return }
-            let sendVoid = unsafeBitCast(msgSend, to: (@convention(c) (AnyObject, Selector) -> Void).self)
-            sendVoid(server, NSSelectorFromString("stop"))
         }
     }
 
@@ -291,19 +158,19 @@ nonisolated enum VNCScreencaptureService {
             throw CaptureError.protocolError("could not generate the DH private exponent")
         }
         guard let answer = RFBProtocol.appleDHAnswer(generator: parameters.generator,
-                                                      keyLength: parameters.keyLength,
-                                                      prime: parameters.prime,
-                                                      serverKey: parameters.serverKey,
-                                                      user: username,
-                                                      password: password,
-                                                      privateKeyBytes: privateKey,
-                                                      credentialFill: fill) else {
+                                                     keyLength: parameters.keyLength,
+                                                     prime: parameters.prime,
+                                                     serverKey: parameters.serverKey,
+                                                     user: username,
+                                                     password: password,
+                                                     privateKeyBytes: privateKey,
+                                                     credentialFill: fill) else {
             throw CaptureError.protocolError("could not build the DH answer")
         }
         try sendAll(fd, answer)
         let securityResult = u32([UInt8](try readExactly(fd, count: 4)))
         guard securityResult == 0 else {
-            NSLog("VirtualizationMCP: Apple DH login refused for user %@", username)
+            note("Apple DH login refused for user \(username)")
             return false
         }
         return true
@@ -311,7 +178,8 @@ nonisolated enum VNCScreencaptureService {
 
     /// The legacy-VNC fallback: the DES derivation ladder, one fresh
     /// connection per variant. An auth rejection closes the socket and the
-    /// ladder climbs on; exhaustion throws.
+    /// ladder climbs on; exhaustion throws with the per-variant reasons
+    /// noted to the event log.
     nonisolated private static func openLegacyVNCAuthenticated(host: String,
                                                                port: UInt16,
                                                                password: String,
@@ -321,10 +189,10 @@ nonisolated enum VNCScreencaptureService {
         for variant in RFBProtocol.DESAuthVariant.allCases {
             do {
                 if let variantFD = try openLegacySocket(host: host,
-                                                       port: port,
-                                                       password: password,
-                                                       timeoutSeconds: timeoutSeconds,
-                                                       variant: variant) {
+                                                        port: port,
+                                                        password: password,
+                                                        timeoutSeconds: timeoutSeconds,
+                                                        variant: variant) {
                     fd = variantFD
                     break
                 }
@@ -367,8 +235,8 @@ nonisolated enum VNCScreencaptureService {
 
             let challenge = try readExactly(fd, count: 16)
             guard let response = RFBProtocol.challengeResponse(challenge: challenge,
-                                                                password: password,
-                                                                variant: variant) else {
+                                                               password: password,
+                                                               variant: variant) else {
                 throw CaptureError.protocolError("could not compute the VNC challenge response")
             }
             try sendAll(fd, response)
@@ -385,6 +253,36 @@ nonisolated enum VNCScreencaptureService {
             close(fd)
             throw error
         }
+    }
+
+    /// The authenticated remainder of the capture: ClientInit, ServerInit,
+    /// one full framebuffer request, raw decode, PNG encode.
+    nonisolated private static func captureFramePNG(fd: Int32) throws -> Data {
+        try sendAll(fd, RFBProtocol.clientInit())
+        let serverInit = try readExactly(fd, count: 24)
+        guard let server = RFBProtocol.parseServerInit(serverInit) else {
+            throw CaptureError.protocolError("malformed ServerInit")
+        }
+        let nameLength = u32([UInt8](serverInit.subdata(in: 20..<24)))
+        if nameLength > 0 {
+            _ = try readExactly(fd, count: Int(nameLength))
+        }
+
+        try sendAll(fd, RFBProtocol.setEncodingsRaw())
+        try sendAll(fd, RFBProtocol.framebufferUpdateRequest(width: server.width,
+                                                              height: server.height))
+
+        let rects = try readFramebufferUpdate(fd: fd, format: server.format)
+        guard !rects.isEmpty else {
+            throw CaptureError.protocolError("no framebuffer rectangles arrived")
+        }
+        guard let rgba = RFBProtocol.rgbaFramebuffer(width: server.width,
+                                                     height: server.height,
+                                                     rects: rects,
+                                                     format: server.format) else {
+            throw CaptureError.unsupportedPixelFormat
+        }
+        return try pngData(width: Int(server.width), height: Int(server.height), rgba: rgba)
     }
 
     /// Reads one complete FramebufferUpdate (raw rectangles only), skipping
