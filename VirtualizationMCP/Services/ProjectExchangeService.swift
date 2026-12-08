@@ -74,12 +74,12 @@ final class ProjectExchangeService {
     func attachProject(name: String, hostPath: URL? = nil) async throws -> String {
         let cleanName = try sanitizedProjectName(name)
         if let hostPath {
-            let source = URL(fileURLWithPath: GrantedAccess.expandedPath(hostPath.path))
-            let grantedURL = try grants.coveringGrant(forHostPath: source.path).url
+            let covered = try grants.coveringGrant(forHostPath: hostPath.path)
+            let source = covered.sourceURL
             let uploads = uploadsURL
-            let isAccessing = grantedURL.startAccessingSecurityScopedResource()
+            let isAccessing = covered.scopeURL.startAccessingSecurityScopedResource()
             defer {
-                if isAccessing { grantedURL.stopAccessingSecurityScopedResource() }
+                if isAccessing { covered.scopeURL.stopAccessingSecurityScopedResource() }
             }
             try await Task.detached(priority: .userInitiated) {
                 try Self.cloneIntoUploads(source, underName: cleanName, uploadsURL: uploads)

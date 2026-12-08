@@ -54,8 +54,41 @@ final class GrantedAccessStoreTests: LibraryStoreTestCase {
         let covered = try grants.coveringGrant(
             forHostPath: folder.appendingPathComponent("Timestamp").path)
         XCTAssertEqual(covered.entity.id, grants.grants.first?.id)
-        XCTAssertEqual(covered.url.resolvingSymlinksInPath().path,
+        XCTAssertEqual(covered.scopeURL.resolvingSymlinksInPath().path,
                        folder.resolvingSymlinksInPath().path)
+        XCTAssertEqual(covered.sourceURL.path,
+                       folder.appendingPathComponent("Timestamp").path)
+    }
+
+    func testCoveringGrantResolvesTildeRequestThroughImpliedHome() throws {
+        let folder = try makeGrantedFolder()
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("Timestamp", isDirectory: true),
+            withIntermediateDirectories: true)
+        try grants.addGrant(url: folder)
+
+        let covered = try grants.coveringGrant(
+            forHostPath: "~/Source/Timestamp")
+        XCTAssertEqual(covered.entity.id, grants.grants.first?.id)
+        XCTAssertEqual(covered.sourceURL.resolvingSymlinksInPath().path,
+                       folder.appendingPathComponent("Timestamp")
+                           .resolvingSymlinksInPath().path)
+    }
+
+    func testCoveringGrantTildeRequestWithForeignTailThrows() throws {
+        let folder = try makeGrantedFolder()
+        try grants.addGrant(url: folder)
+
+        do {
+            _ = try grants.coveringGrant(forHostPath: "~/Dev2/project")
+            XCTFail("a tilde request no grant implies should throw")
+        } catch let error as LibraryError {
+            guard case .io(let message) = error else {
+                return XCTFail("expected LibraryError.io, got \(error)")
+            }
+            XCTAssertTrue(message.contains("~/Dev2/project"),
+                          "message should echo the request: \(message)")
+        }
     }
 
     func testCoveringGrantThrowsActionableErrorForUncoveredPath() throws {
@@ -80,6 +113,33 @@ final class GrantedAccessStoreTests: LibraryStoreTestCase {
     func testCoveringGrantThrowsForEmptyStore() throws {
         XCTAssertThrowsError(try grants.coveringGrant(
             forHostPath: baseDirectory.appendingPathComponent("anything").path))
+    }
+
+    func testCoveringGrantMatchesThroughSymlinkedRequestPath() throws {
+        let folder = try makeGrantedFolder()
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("Timestamp", isDirectory: true),
+            withIntermediateDirectories: true)
+        let link = baseDirectory.appendingPathComponent("DevLink", isDirectory: true)
+        try FileManager.default.createSymbolicLink(atPath: link.path,
+                                                    withDestinationPath: folder.path)
+        try grants.addGrant(url: folder)
+
+        let covered = try grants.coveringGrant(
+            forHostPath: link.appendingPathComponent("Timestamp").path)
+        XCTAssertEqual(covered.entity.id, grants.grants.first?.id)
+    }
+
+    func testNoCoverFailureLogsConsideredGrants() throws {
+        let folder = try makeGrantedFolder()
+        try grants.addGrant(url: folder)
+
+        XCTAssertThrowsError(try grants.coveringGrant(
+            forHostPath: baseDirectory.appendingPathComponent("Dev2").path))
+        XCTAssertTrue(EventLogService.shared.entries.contains {
+            $0.message.contains("No grant covers")
+                && $0.message.contains("Source at \(folder.path)")
+        })
     }
 
     func testCoveringGrantReportsUnresolvableBookmarkForCoveringLastKnownPath() throws {
