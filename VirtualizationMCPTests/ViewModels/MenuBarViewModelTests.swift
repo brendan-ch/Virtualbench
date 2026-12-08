@@ -5,7 +5,8 @@ import XCTest
 final class MenuBarViewModelTests: LibraryStoreTestCase {
     private func makeModel() -> MenuBarContentView.ViewModel {
         let manager = VMManagerService(library: store)
-        let exchange = ProjectExchangeService(store: store)
+        let exchange = ProjectExchangeService(store: store,
+                                              grants: GrantedAccessStore(baseDirectory: baseDirectory))
         let settings = MCPServerSettingsStore(
             defaults: UserDefaults(suiteName: "MenuBarViewModelTests") ?? .standard)
         let server = MCPServerService(library: store, vmManager: manager,
@@ -48,7 +49,8 @@ final class MenuBarViewModelTests: LibraryStoreTestCase {
         let state = try store.createState(fromImage: image.id, name: "menu-bar",
                                           cpuCount: 2, memorySizeBytes: 2_147_483_648)
         let manager = VMManagerService(library: store)
-        let exchange = ProjectExchangeService(store: store)
+        let exchange = ProjectExchangeService(store: store,
+                                              grants: GrantedAccessStore(baseDirectory: baseDirectory))
         let settings = MCPServerSettingsStore(
             defaults: UserDefaults(suiteName: "MenuBarViewModelTests") ?? .standard)
         let server = MCPServerService(library: store, vmManager: manager,

@@ -2,9 +2,23 @@ import XCTest
 
 @MainActor
 final class ProjectExchangeServiceTests: LibraryStoreTestCase {
-    private var exchange: ProjectExchangeService { ProjectExchangeService(store: store) }
+    private var grants: GrantedAccessStore!
+    private var exchange: ProjectExchangeService!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        grants = GrantedAccessStore(baseDirectory: baseDirectory)
+        exchange = ProjectExchangeService(store: store, grants: grants)
+    }
+
+    private func grantBaseDirectory() throws {
+        try FileManager.default.createDirectory(at: baseDirectory,
+                                                withIntermediateDirectories: true)
+        try grants.addGrant(url: baseDirectory)
+    }
 
     func testAttachHostPathClonesIntoUploadsAndSymlinksRelatively() async throws {
+        try grantBaseDirectory()
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         try "hello".write(to: worktree.appendingPathComponent("README.txt"),
@@ -26,6 +40,47 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
             ["worktree"])
     }
 
+    func testAttachHostPathWithoutGrantThrowsActionableError() async throws {
+        let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
+        try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+        try "hello".write(to: worktree.appendingPathComponent("README.txt"),
+                          atomically: true, encoding: .utf8)
+
+        do {
+            _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+            XCTFail("attaching without a covering grant should fail")
+        } catch let error as LibraryError {
+            guard case .io(let message) = error else {
+                return XCTFail("expected LibraryError.io, got \(error)")
+            }
+            XCTAssertTrue(message.contains("No sandbox grant covers"),
+                          "message should explain the grant: \(message)")
+            XCTAssertTrue(message.contains("Grant Project Access"),
+                          "message should point at the menu item: \(message)")
+        }
+        XCTAssertEqual(exchange.listProjects(), [])
+    }
+
+    func testAttachHostPathWithForeignGrantStillThrows() async throws {
+        let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
+        try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+        let foreign = baseDirectory.appendingPathComponent("foreign", isDirectory: true)
+        try FileManager.default.createDirectory(at: foreign, withIntermediateDirectories: true)
+        try grants.addGrant(url: foreign)
+
+        do {
+            _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
+            XCTFail("attaching under a foreign grant should fail")
+        } catch let error as LibraryError {
+            guard case .io(let message) = error else {
+                return XCTFail("expected LibraryError.io, got \(error)")
+            }
+            XCTAssertTrue(message.contains("No sandbox grant covers"),
+                          "message should explain the grant: \(message)")
+        }
+        XCTAssertEqual(exchange.listProjects(), [])
+    }
+
     func testAttachUploadedProjectUsesRelativeSymlink() async throws {
         _ = try exchange.uploadProject(name: "demo",
                                        archiveData: try makeArchive(files: ["demo.swift"]))
@@ -40,6 +95,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testAttachHostPathInsideUploadsDoesNotCloneIntoItself() async throws {
+        try grantBaseDirectory()
         _ = try exchange.uploadProject(name: "demo",
                                        archiveData: try makeArchive(files: ["demo.swift"]))
         let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
@@ -52,6 +108,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testAttachUploadsDirectoryAsHostPathThrows() async {
+        try? grantBaseDirectory()
         do {
             _ = try await exchange.attachProject(name: "uploads-copy",
                                                  hostPath: exchange.uploadsURL)
@@ -62,6 +119,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testAttachRegularFileAsHostPathThrows() async throws {
+        try grantBaseDirectory()
         try FileManager.default.createDirectory(at: baseDirectory, withIntermediateDirectories: true)
         let file = baseDirectory.appendingPathComponent("not-a-dir.txt")
         try "x".write(to: file, atomically: true, encoding: .utf8)
@@ -75,6 +133,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testReattachWithNewHostPathReplacesPreviousUpload() async throws {
+        try grantBaseDirectory()
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         try "v1".write(to: worktree.appendingPathComponent("version.txt"),
@@ -94,6 +153,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testDetachRemovesDanglingSymlink() async throws {
+        try grantBaseDirectory()
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
@@ -106,6 +166,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testReattachAfterUploadTargetDeletedSucceeds() async throws {
+        try grantBaseDirectory()
         let worktree = baseDirectory.appendingPathComponent("worktree", isDirectory: true)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
         _ = try await exchange.attachProject(name: "worktree", hostPath: worktree)
@@ -117,6 +178,7 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testAttachNonexistentHostPathThrows() async {
+        try? grantBaseDirectory()
         let missing = baseDirectory.appendingPathComponent("missing", isDirectory: true)
         do {
             _ = try await exchange.attachProject(name: "missing", hostPath: missing)

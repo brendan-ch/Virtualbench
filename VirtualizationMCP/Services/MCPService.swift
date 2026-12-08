@@ -610,7 +610,7 @@ enum MCPTool {
         case .uploadProject:
             return "Upload the exact state of a project as a base64-encoded tar (optionally gzipped) archive; it is materialized into the shared Exchange directory visible to VMs."
         case .attachProject:
-            return "Attach a project to the shared directory via symlink: either a previously uploaded project (no host_path) or a host directory path (host_path), which is first cloned copy-on-write into Exchange/Uploads so the guest can follow the attachment. Guests see it at /Volumes/vmex/Exchange/Projects/<name>."
+            return "Attach a project to the shared directory via symlink: either a previously uploaded project (no host_path) or a host directory path (host_path), which is first cloned copy-on-write into Exchange/Uploads so the guest can follow the attachment. host_path needs a one-time sandbox grant: open the menu bar app, choose Grant Project Access…, and pick the folder or an ancestor (e.g. ~/Developer). Guests see it at /Volumes/vmex/Exchange/Projects/<name>."
         case .detachProject:
             return "Remove a project attachment from the shared directory."
         case .listProjects:

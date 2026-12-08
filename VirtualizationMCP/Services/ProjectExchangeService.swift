@@ -7,9 +7,11 @@ import Foundation
 @MainActor
 final class ProjectExchangeService {
     private let store: LibraryStore
+    private let grants: GrantedAccessStore
 
-    init(store: LibraryStore) {
+    init(store: LibraryStore, grants: GrantedAccessStore) {
         self.store = store
+        self.grants = grants
     }
 
     var exchangeURL: URL { store.exchangeDirectory() }
@@ -65,13 +67,22 @@ final class ProjectExchangeService {
     /// the previously uploaded project of the same name is attached; otherwise
     /// `hostPath` (e.g. a local worktree on this machine) is first cloned into
     /// `Uploads/<name>` — see `cloneIntoUploads`. The clone runs off the main
-    /// actor because a real worktree can take minutes to copy.
+    /// actor because a real worktree can take minutes to copy. A host path
+    /// must be covered by a user grant (see GrantedAccessStore): the sandbox
+    /// has no access to arbitrary host folders, and the security scope of
+    /// the covering grant is held for exactly the duration of the clone.
     func attachProject(name: String, hostPath: URL? = nil) async throws -> String {
         let cleanName = try sanitizedProjectName(name)
         if let hostPath {
+            let source = URL(fileURLWithPath: GrantedAccess.expandedPath(hostPath.path))
+            let grantedURL = try grants.coveringGrant(forHostPath: source.path).url
             let uploads = uploadsURL
+            let isAccessing = grantedURL.startAccessingSecurityScopedResource()
+            defer {
+                if isAccessing { grantedURL.stopAccessingSecurityScopedResource() }
+            }
             try await Task.detached(priority: .userInitiated) {
-                try Self.cloneIntoUploads(hostPath, underName: cleanName, uploadsURL: uploads)
+                try Self.cloneIntoUploads(source, underName: cleanName, uploadsURL: uploads)
             }.value
         } else {
             let uploaded = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)

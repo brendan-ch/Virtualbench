@@ -11,7 +11,8 @@ final class MCPVMIPTests: LibraryStoreTestCase {
     private func makeService() -> MCPService {
         MCPService(library: store,
                    vmManager: VMManagerService(library: store),
-                   exchange: ProjectExchangeService(store: store))
+                   exchange: ProjectExchangeService(store: store,
+                                                    grants: GrantedAccessStore(baseDirectory: baseDirectory)))
     }
 
     /// Calls vm_ip over tools/call and returns (isError, text).

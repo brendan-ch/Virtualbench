@@ -8,7 +8,8 @@ final class MCPReadLogTests: LibraryStoreTestCase {
     private func makeService() -> MCPService {
         MCPService(library: store,
                    vmManager: VMManagerService(library: store),
-                   exchange: ProjectExchangeService(store: store))
+                   exchange: ProjectExchangeService(store: store,
+                                                    grants: GrantedAccessStore(baseDirectory: baseDirectory)))
     }
 
     private func call(_ tool: MCPTool,

@@ -18,7 +18,8 @@ final class ServerSettingsViewModelTests: XCTestCase {
             defaults: UserDefaults(suiteName: "ServerSettingsViewModelTests-\(UUID().uuidString)")
                 ?? .standard)
         settings.port = 0
-        let exchange = ProjectExchangeService(store: store)
+        let exchange = ProjectExchangeService(store: store,
+                                              grants: GrantedAccessStore(baseDirectory: baseDirectory))
         let manager = VMManagerService(library: store)
         server = MCPServerService(library: store, vmManager: manager,
                                   exchange: exchange, settings: settings)

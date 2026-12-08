@@ -6,16 +6,19 @@ struct VirtualizationMCPApp: App {
     @StateObject private var vmManager: VMManagerService
     @StateObject private var serverSettings: MCPServerSettingsStore
     @StateObject private var mcpServer: MCPServerService
+    @StateObject private var grantedAccess: GrantedAccessStore
     private let launchItem = LaunchItemService()
 
     init() {
         let store = LibraryStore(baseDirectory: LibraryStore.defaultBaseDirectory)
+        let grants = GrantedAccessStore(baseDirectory: LibraryStore.defaultBaseDirectory)
         let settings = MCPServerSettingsStore()
         let manager = VMManagerService(library: store)
-        let exchange = ProjectExchangeService(store: store)
+        let exchange = ProjectExchangeService(store: store, grants: grants)
         _library = StateObject(wrappedValue: store)
         _vmManager = StateObject(wrappedValue: manager)
         _serverSettings = StateObject(wrappedValue: settings)
+        _grantedAccess = StateObject(wrappedValue: grants)
         let server = MCPServerService(library: store, vmManager: manager,
                                exchange: exchange, settings: settings)
         _mcpServer = StateObject(wrappedValue: server)
@@ -26,7 +29,8 @@ struct VirtualizationMCPApp: App {
 
     var body: some Scene {
         MenuBarExtra("Virtualization Environments", systemImage: "cube.transparent") {
-            MenuBarContentView(library: library, vmManager: vmManager, server: mcpServer)
+            MenuBarContentView(library: library, vmManager: vmManager, server: mcpServer,
+                               grants: grantedAccess)
         }
         .menuBarExtraStyle(.window)
 

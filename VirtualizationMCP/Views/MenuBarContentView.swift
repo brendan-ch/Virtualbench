@@ -4,10 +4,13 @@ import SwiftUI
 
 struct MenuBarContentView: View {
     @State private var model: ViewModel
+    private let grants: GrantedAccessStore
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
-    init(library: LibraryStore, vmManager: VMManagerService, server: MCPServerService) {
+    init(library: LibraryStore, vmManager: VMManagerService, server: MCPServerService,
+         grants: GrantedAccessStore) {
+        self.grants = grants
         _model = State(wrappedValue: ViewModel(library: library, vmManager: vmManager,
                                                server: server))
     }
@@ -22,6 +25,8 @@ struct MenuBarContentView: View {
             } else {
                 states
             }
+            Divider()
+            GrantedAccessSectionView(grants: grants)
             Divider()
             footer
         }
@@ -285,9 +290,11 @@ extension MenuBarContentView {
 #Preview("Menu Bar") {
     let library = previewLibrary()
     let manager = VMManagerService(library: library)
-    let exchange = ProjectExchangeService(store: library)
+    let grants = GrantedAccessStore(baseDirectory: library.baseDirectory)
+    let exchange = ProjectExchangeService(store: library, grants: grants)
     let settings = MCPServerSettingsStore()
     let server = MCPServerService(library: library, vmManager: manager,
                                   exchange: exchange, settings: settings)
-    return MenuBarContentView(library: library, vmManager: manager, server: server)
+    return MenuBarContentView(library: library, vmManager: manager, server: server,
+                              grants: grants)
 }

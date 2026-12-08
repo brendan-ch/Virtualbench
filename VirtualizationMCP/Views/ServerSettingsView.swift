@@ -124,7 +124,8 @@ extension ServerSettingsView {
         .appendingPathComponent("preview-settings-\(UUID().uuidString)"))
     let settings = MCPServerSettingsStore()
     let manager = VMManagerService(library: store)
-    let exchange = ProjectExchangeService(store: store)
+    let exchange = ProjectExchangeService(store: store,
+                                          grants: GrantedAccessStore(baseDirectory: store.baseDirectory))
     let server = MCPServerService(library: store, vmManager: manager,
                                   exchange: exchange, settings: settings)
     return ServerSettingsView(server: server, settings: settings)

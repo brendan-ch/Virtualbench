@@ -13,7 +13,8 @@ final class ScreenshotServiceTests: XCTestCase {
                                           cpuCount: 2, memorySizeBytes: 4_294_967_296)
         let manager = VMManagerService(library: store)
         let service = MCPService(library: store, vmManager: manager,
-                                 exchange: ProjectExchangeService(store: store))
+                                 exchange: ProjectExchangeService(store: store,
+                                  grants: GrantedAccessStore(baseDirectory: base)))
         return (service, store, state)
     }
 
