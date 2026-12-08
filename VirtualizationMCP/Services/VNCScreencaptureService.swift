@@ -1,9 +1,12 @@
 import AppKit
 import Foundation
+import Security
 
 /// Captures a running guest's screen through the guest's own Screen Sharing
 /// service: a blocking RFB (VNC) exchange on the guest's port 5900, using the
-/// legacy password the post-setup provisioning installs. The guest's
+/// account login Apple's own clients speak (security type 30, the
+/// Diffie-Hellman credentials exchange) with the legacy VNC DES ladder as
+/// fallback for guests that still accept a VNC password. The guest's
 /// privileged screensharing daemon performs the capture, so no TCC grant
 /// exists to obtain, no host window opens, and the host app needs no
 /// permissions. Blocking; call off the main actor.
@@ -13,7 +16,7 @@ nonisolated enum VNCScreencaptureService {
         case connectionFailed(String)
         case timeout
         case handshake(String)
-        case noLegacyVNC
+        case noSupportedAuth
         case authenticationFailed
         case protocolError(String)
         case unsupportedPixelFormat
@@ -31,12 +34,14 @@ nonisolated enum VNCScreencaptureService {
                 return "The guest's Screen Sharing did not deliver a frame in time; retry."
             case .handshake(let detail):
                 return "The guest's Screen Sharing speaks an unexpected RFB dialect: \(detail)."
-            case .noLegacyVNC:
-                return "The guest's Screen Sharing did not offer legacy VNC authentication; "
-                    + "the provisioning step enables it — see provisioning_status."
+            case .noSupportedAuth:
+                return "The guest's Screen Sharing offered neither Apple account login "
+                    + "nor legacy VNC authentication; the provisioning step enables "
+                    + "them — see provisioning_status."
             case .authenticationFailed:
-                return "The guest's Screen Sharing rejected the managed VNC password; "
-                    + "re-run the post-setup steps (see provisioning_status)."
+                return "The guest's Screen Sharing rejected the managed guest credentials "
+                    + "(Apple login and legacy VNC password both refused); re-run the "
+                    + "post-setup steps (see provisioning_status)."
             case .protocolError(let detail):
                 return "Unexpected data from the guest's Screen Sharing: \(detail)."
             case .unsupportedPixelFormat:
@@ -50,28 +55,32 @@ nonisolated enum VNCScreencaptureService {
     static let port: UInt16 = 5900
     static let defaultTimeoutSeconds: Int = 20
 
-    /// One-shot capture: handshake, legacy-VNC auth, full raw framebuffer,
-    /// PNG encode. Returns PNG bytes. Authentication climbs the DES-variant
-    /// ladder, one fresh connection per derivation, so standard servers are
-    /// satisfied by the first (spec) attempt.
+    /// One-shot capture: handshake, Apple DH login with the guest account
+    /// and its full managed password, full raw framebuffer, PNG encode. When
+    /// the guest refuses Apple login — or never offered it — the legacy VNC
+    /// DES ladder takes over, one fresh connection per derivation, so older
+    /// guests where the VNC password works are still served. Returns PNG
+    /// bytes.
     nonisolated static func capturePNG(host: String,
+                                       username: String,
                                        password: String,
                                        timeoutSeconds: Int = defaultTimeoutSeconds) throws -> Data {
         let clampedTimeout = min(max(timeoutSeconds, 1), 900)
+        let negotiated = try openNegotiatedSocket(host: host, timeoutSeconds: clampedTimeout)
         var fd: Int32 = -1
-        for variant in RFBProtocol.DESAuthVariant.allCases {
-            do {
-                fd = try openAuthenticatedSocket(host: host,
-                                                 password: password,
-                                                 timeoutSeconds: clampedTimeout,
-                                                 variant: variant)
-                break
-            } catch CaptureError.authenticationFailed {
-                continue
-            }
+        if negotiated.offered.contains(30),
+           try appleDHLogin(fd: negotiated.fd, username: username, password: password) {
+            fd = negotiated.fd
+        } else {
+            close(negotiated.fd)
         }
-        guard fd >= 0 else {
-            throw CaptureError.authenticationFailed
+        if fd < 0 {
+            guard negotiated.offered.contains(2) else {
+                throw CaptureError.noSupportedAuth
+            }
+            fd = try openLegacyVNCAuthenticated(host: host,
+                                                 password: String(password.prefix(8)),
+                                                 timeoutSeconds: clampedTimeout)
         }
         defer { close(fd) }
 
@@ -87,7 +96,7 @@ nonisolated enum VNCScreencaptureService {
 
         try sendAll(fd, RFBProtocol.setEncodingsRaw())
         try sendAll(fd, RFBProtocol.framebufferUpdateRequest(width: server.width,
-                                                             height: server.height))
+                                                              height: server.height))
 
         let rects = try readFramebufferUpdate(fd: fd, format: server.format)
         guard !rects.isEmpty else {
@@ -102,13 +111,12 @@ nonisolated enum VNCScreencaptureService {
         return try pngData(width: Int(server.width), height: Int(server.height), rgba: rgba)
     }
 
-    /// Connects, handshakes, and authenticates one legacy-VNC exchange;
-    /// returns the open authenticated socket. An auth rejection closes the
-    /// socket and throws so the ladder can retry with the next derivation.
-    nonisolated private static func openAuthenticatedSocket(host: String,
-                                                            password: String,
-                                                            timeoutSeconds: Int,
-                                                            variant: RFBProtocol.DESAuthVariant) throws -> Int32 {
+    /// Connects and runs the RFB version handshake, reading the security
+    /// types the server offers and leaving the socket ready for the client's
+    /// type choice.
+    nonisolated private static func openNegotiatedSocket(host: String,
+                                                         timeoutSeconds: Int)
+        throws -> (fd: Int32, offered: [UInt8]) {
         let fd = try openSocket(host: host, timeoutSeconds: timeoutSeconds)
         do {
             let greeting = try readExactly(fd, count: 12)
@@ -122,16 +130,107 @@ nonisolated enum VNCScreencaptureService {
                 throw CaptureError.handshake(
                     failureReason(fd) ?? "the server rejected the connection")
             }
+            let offered = [UInt8](try readExactly(fd, count: Int(typeCount)))
+            return (fd, offered)
+        } catch {
+            close(fd)
+            throw error
+        }
+    }
+
+    /// Apple's Diffie-Hellman login (security type 30): reads the server's
+    /// parameters, answers with the AES-encrypted credentials block carrying
+    /// the account name and full password, and reads the result word.
+    /// `true` when this socket is authenticated; `false` on refusal, so the
+    /// caller can fall back.
+    nonisolated private static func appleDHLogin(fd: Int32,
+                                                 username: String,
+                                                 password: String) throws -> Bool {
+        try sendAll(fd, Data([30]))
+        let header = try readExactly(fd, count: 4)
+        let keyLength = Int(header[header.startIndex + 2]) << 8
+            | Int(header[header.startIndex + 3])
+        guard keyLength > 0, keyLength <= 1024 else {
+            throw CaptureError.protocolError("unreasonable DH key length \(keyLength)")
+        }
+        let body = try readExactly(fd, count: 2 * keyLength)
+        guard let parameters = RFBProtocol.parseAppleDHParameters(header: header, body: body) else {
+            throw CaptureError.protocolError("malformed DH parameters")
+        }
+        var privateKey = [UInt8](repeating: 0, count: 32)
+        var fill = [UInt8](repeating: 0, count: 128)
+        guard SecRandomCopyBytes(kSecRandomDefault, privateKey.count, &privateKey) == errSecSuccess,
+              SecRandomCopyBytes(kSecRandomDefault, fill.count, &fill) == errSecSuccess else {
+            throw CaptureError.protocolError("could not generate the DH private exponent")
+        }
+        guard let answer = RFBProtocol.appleDHAnswer(generator: parameters.generator,
+                                                     keyLength: parameters.keyLength,
+                                                     prime: parameters.prime,
+                                                     serverKey: parameters.serverKey,
+                                                     user: username,
+                                                     password: password,
+                                                     privateKeyBytes: privateKey,
+                                                     credentialFill: fill) else {
+            throw CaptureError.protocolError("could not build the DH answer")
+        }
+        try sendAll(fd, answer)
+        let securityResult = u32([UInt8](try readExactly(fd, count: 4)))
+        guard securityResult == 0 else {
+            NSLog("VirtualizationMCP: Apple DH login refused for user %@", username)
+            return false
+        }
+        return true
+    }
+
+    /// The legacy-VNC fallback: the DES derivation ladder, one fresh
+    /// connection per variant. An auth rejection closes the socket and the
+    /// ladder climbs on; exhaustion throws.
+    nonisolated private static func openLegacyVNCAuthenticated(host: String,
+                                                               password: String,
+                                                               timeoutSeconds: Int) throws -> Int32 {
+        var fd: Int32 = -1
+        for variant in RFBProtocol.DESAuthVariant.allCases {
+            if let variantFD = try? openLegacySocket(host: host,
+                                                     password: password,
+                                                     timeoutSeconds: timeoutSeconds,
+                                                     variant: variant) {
+                fd = variantFD
+                break
+            }
+        }
+        guard fd >= 0 else {
+            throw CaptureError.authenticationFailed
+        }
+        return fd
+    }
+
+    /// Connects, handshakes, and authenticates one legacy-VNC exchange;
+    /// returns the open authenticated socket, or nil on refusal so the
+    /// ladder can retry with the next derivation.
+    nonisolated private static func openLegacySocket(host: String,
+                                                     password: String,
+                                                     timeoutSeconds: Int,
+                                                     variant: RFBProtocol.DESAuthVariant) throws -> Int32? {
+        let fd = try openSocket(host: host, timeoutSeconds: timeoutSeconds)
+        do {
+            _ = try readExactly(fd, count: 12)
+            try sendAll(fd, Data(RFBProtocol.versionString.utf8))
+
+            let typeCount = [UInt8](try readExactly(fd, count: 1))[0]
+            guard typeCount > 0 else {
+                throw CaptureError.handshake(
+                    failureReason(fd) ?? "the server rejected the connection")
+            }
             let offeredTypes = [UInt8](try readExactly(fd, count: Int(typeCount)))
             guard offeredTypes.contains(2) else {
-                throw CaptureError.noLegacyVNC
+                throw CaptureError.noSupportedAuth
             }
             try sendAll(fd, Data([2]))
 
             let challenge = try readExactly(fd, count: 16)
             guard let response = RFBProtocol.challengeResponse(challenge: challenge,
-                                                               password: password,
-                                                               variant: variant) else {
+                                                                password: password,
+                                                                variant: variant) else {
                 throw CaptureError.protocolError("could not compute the VNC challenge response")
             }
             try sendAll(fd, response)
@@ -141,7 +240,7 @@ nonisolated enum VNCScreencaptureService {
                       variant.name,
                       challenge.map { String(format: "%02x", $0) }.joined(),
                       response.map { String(format: "%02x", $0) }.joined())
-                throw CaptureError.authenticationFailed
+                return nil
             }
             return fd
         } catch {
@@ -213,7 +312,7 @@ nonisolated enum VNCScreencaptureService {
             close(fd)
             throw CaptureError.invalidHost
         }
-        var timeout = timeval(tv_sec: timeoutSeconds, tv_usec: 0)
+        var timeout = timeval(tv_sec: Int(timeoutSeconds), tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         let connectResult = withUnsafePointer(to: &address) { pointer in

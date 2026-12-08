@@ -81,6 +81,98 @@ nonisolated enum RFBProtocol {
         return reversed
     }
 
+    // MARK: - Apple Screen Sharing (security type 30)
+
+    /// The generator, key length, prime, and server public key the guest's
+    /// Screen Sharing sends after security type 30 is selected: a 4-byte
+    /// header (u16 generator, u16 key length) and 2·keyLength bytes.
+    nonisolated static func parseAppleDHParameters(header: Data, body: Data)
+        -> (generator: Int, keyLength: Int, prime: [UInt8], serverKey: [UInt8])? {
+        guard header.count == 4, body.count >= 4 else { return nil }
+        let generator = Int(header[header.startIndex]) << 8 | Int(header[header.startIndex + 1])
+        let keyLength = Int(header[header.startIndex + 2]) << 8 | Int(header[header.startIndex + 3])
+        guard keyLength > 0, keyLength <= 1024, body.count == 2 * keyLength else { return nil }
+        return (generator, keyLength,
+                [UInt8](body.prefix(keyLength)),
+                [UInt8](body.suffix(keyLength)))
+    }
+
+    /// The client's answer to Apple's Diffie-Hellman login: a 128-byte
+    /// credentials block — the account name and password, each NUL-terminated
+    /// in its own 64-byte half over random fill, AES-128-ECB encrypted under
+    /// MD5 of the shared secret — followed by the client's public key. Both
+    /// the shared secret and the public key are left-padded to `keyLength`
+    /// bytes. Fully deterministic given the private exponent and fill, so the
+    /// exchange can be replayed in tests.
+    nonisolated static func appleDHAnswer(generator: Int,
+                                          keyLength: Int,
+                                          prime: [UInt8],
+                                          serverKey: [UInt8],
+                                          user: String,
+                                          password: String,
+                                          privateKeyBytes: [UInt8],
+                                          credentialFill: [UInt8]) -> Data? {
+        guard prime.count == keyLength, serverKey.count == keyLength,
+              !privateKeyBytes.isEmpty, credentialFill.count == 128,
+              user.utf8.count < 64, password.utf8.count < 64 else { return nil }
+        let modulus = BigUInt.limbs(fromBigEndian: prime)
+        guard BigUInt.compare(modulus, [3]) > 0 else { return nil }
+        let privateKey = BigUInt.limbs(fromBigEndian: privateKeyBytes)
+        let shared = BigUInt.modExp(base: BigUInt.limbs(fromBigEndian: serverKey),
+                                    exponent: privateKey,
+                                    modulus: modulus)
+        let key = md5(BigUInt.bigEndianBytes(shared, paddedTo: keyLength))
+        var block = credentialFill
+        let userBytes = Array(user.utf8)
+        block.replaceSubrange(0..<userBytes.count, with: userBytes)
+        block[userBytes.count] = 0
+        let passwordBytes = Array(password.utf8)
+        block.replaceSubrange(64..<(64 + passwordBytes.count), with: passwordBytes)
+        block[64 + passwordBytes.count] = 0
+        guard let encrypted = aesECBEncrypt(key: key, input: block) else { return nil }
+        let generatorLimbs: [UInt32] = [UInt32(generator)]
+        let clientKey = BigUInt.bigEndianBytes(
+            BigUInt.modExp(base: generatorLimbs, exponent: privateKey, modulus: modulus),
+            paddedTo: keyLength)
+        return encrypted + Data(clientKey)
+    }
+
+    /// The 128-byte credentials block decrypted again, for tests that play
+    /// the server side of the exchange.
+    nonisolated static func appleDHDecryptCredentials(key: [UInt8], encrypted: Data) -> [UInt8]? {
+        guard encrypted.count == 128 else { return nil }
+        return aesECBDecrypt(key: key, input: [UInt8](encrypted))
+    }
+
+    /// MD5 of the shared secret: Apple's AES-128 key derivation.
+    nonisolated private static func md5(_ bytes: [UInt8]) -> [UInt8] {
+        var digest = [UInt8](repeating: 0, count: 16)
+        _ = CC_MD5(bytes, CC_LONG(bytes.count), &digest)
+        return digest
+    }
+
+    nonisolated private static func aesECBEncrypt(key: [UInt8], input: [UInt8]) -> Data? {
+        var output = [UInt8](repeating: 0, count: input.count)
+        var moved = 0
+        let status = CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), 0,
+                             key, kCCKeySizeAES128, nil,
+                             input, input.count,
+                             &output, output.count, &moved)
+        guard status == kCCSuccess, moved == input.count else { return nil }
+        return Data(output)
+    }
+
+    nonisolated private static func aesECBDecrypt(key: [UInt8], input: [UInt8]) -> [UInt8]? {
+        var output = [UInt8](repeating: 0, count: input.count)
+        var moved = 0
+        let status = CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), 0,
+                             key, kCCKeySizeAES128, nil,
+                             input, input.count,
+                             &output, output.count, &moved)
+        guard status == kCCSuccess, moved == input.count else { return nil }
+        return output
+    }
+
     // MARK: - Message builders
 
     /// Shared-session ClientInit: the capture must not disturb the console
