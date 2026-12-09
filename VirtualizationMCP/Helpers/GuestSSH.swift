@@ -304,7 +304,8 @@ enum GuestSSH {
                     host: String?,
                     password: String?,
                     timeoutSeconds: Int,
-                    keys: SSHKeyMaterial) async throws -> GuestSSHResult {
+                    keys: SSHKeyMaterial,
+                    outputLimit: Int = 131_072) async throws -> GuestSSHResult {
         let timeout = min(max(timeoutSeconds, 1), Self.maximumTimeoutSeconds)
         let resolvedHost: String
         if let host, !host.isEmpty {
@@ -344,7 +345,8 @@ enum GuestSSH {
                       + "public key installed — see ssh_info)"
         }
         return GuestSSHResult(exitCode: outcome.exitCode,
-                              stdout: Self.truncate(String(decoding: outcome.stdout, as: UTF8.self)),
+                              stdout: Self.truncate(String(decoding: outcome.stdout, as: UTF8.self),
+                                                    limit: outputLimit),
                               stderr: stderr)
     }
 

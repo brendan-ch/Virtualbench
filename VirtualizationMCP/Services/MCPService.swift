@@ -503,8 +503,37 @@ final class MCPService {
                     + result.stderr)
         }
         let pngURL = library.exchangeDirectory().appendingPathComponent(relativePath)
-        let png = try await waitForPNG(at: pngURL)
-        try? FileManager.default.removeItem(at: pngURL)
+        let png: Data
+        if let exchanged = await waitForPNG(at: pngURL) {
+            png = exchanged
+            try? FileManager.default.removeItem(at: pngURL)
+        } else {
+            // The Exchange share is not mounted in this guest (measured live:
+            // some macOS guests never see the virtiofs device), so read the
+            // frame back over the SSH channel instead.
+            EventLogService.shared.log(
+                "MCP",
+                "The Exchange share is not mounted in the guest; the PNG is being "
+                    + "read back over SSH",
+                level: .warning, stateID: stateID)
+            let fallbackPath = "/tmp/vmcp-screenshots/\(stateID.uuidString).png"
+            let quoted = GuestSSH.shellQuote(fallbackPath)
+            let readBack = try await GuestSSH.runCommand(
+                state: state,
+                user: GuestCredentialsStore.guestUsername,
+                command: "base64 -i \(quoted) && rm -f \(quoted)",
+                host: host,
+                password: nil,
+                timeoutSeconds: timeout,
+                keys: keys,
+                outputLimit: 16_000_000)
+            let payload = readBack.stdout.filter { !$0.isNewline && !$0.isWhitespace }
+            guard !payload.isEmpty, let decoded = Data(base64Encoded: payload) else {
+                throw LibraryError.io("The captured PNG could not be read back from "
+                    + "the guest: \(readBack.stderr)")
+            }
+            png = decoded
+        }
         guard png.starts(with: [0x89, 0x50, 0x4E, 0x47]) else {
             throw LibraryError.io("The captured file is not a valid PNG.")
         }
@@ -523,29 +552,31 @@ final class MCPService {
     }
 
     /// Pure for tests: the in-guest capture command. `caffeinate -u` wakes
-    /// the display so the frame is not a sleep-dimmed one, and the share
-    /// directory is created up front because a fresh guest has no
-    /// Screenshots folder yet.
+    /// the display so the frame is not a sleep-dimmed one. The Exchange
+    /// share is the preferred destination (zero-copy read-back on the
+    /// host side); guests that never mounted the virtiofs share fall back
+    /// to a /tmp directory that the host reads over SSH.
     static func screencaptureCommand(relativePath: String) -> String {
-        "mkdir -p '\(ProjectExchangeService.guestPath(for: "Screenshots"))'; "
-            + "caffeinate -u -t 2; screencapture -x "
-            + "'\(ProjectExchangeService.guestPath(for: relativePath))'"
+        let fileName = (relativePath as NSString).lastPathComponent
+        let exchangeRoot = String(ProjectExchangeService.guestPath(for: "").dropLast())
+        return "d='\(ProjectExchangeService.guestPath(for: "Screenshots"))'; "
+            + "[ -d '\(exchangeRoot)' ] || d='/tmp/vmcp-screenshots'; "
+            + "mkdir -p \"$d\"; caffeinate -u -t 2; "
+            + "screencapture -x \"$d/\(fileName)\""
     }
 
     /// Polls briefly for the guest-written PNG to appear on the host side
     /// of the Exchange share; virtiofs writes are normally visible by the
-    /// time the SSH command has returned.
-    private func waitForPNG(at url: URL) async throws -> Data {
+    /// time the SSH command has returned. Nil when the share path never
+    /// materialized.
+    private func waitForPNG(at url: URL) async -> Data? {
         let deadline = Date().addingTimeInterval(10)
         while true {
             if let data = try? Data(contentsOf: url), !data.isEmpty {
                 return data
             }
-            guard Date() < deadline else {
-                throw LibraryError.io("The captured PNG did not appear on the host "
-                    + "side of the Exchange share at \(url.path).")
-            }
-            try await Task.sleep(nanoseconds: 250_000_000)
+            guard Date() < deadline else { return nil }
+            try? await Task.sleep(nanoseconds: 250_000_000)
         }
     }
 

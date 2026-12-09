@@ -50,12 +50,14 @@ final class ScreenshotServiceTests: XCTestCase {
         XCTAssertTrue(tool.description.contains("tcc-capture"))
     }
 
-    func testScreencaptureCommandRunsInGuestThroughTheExchangeShare() {
+    func testScreencaptureCommandPrefersTheExchangeShareWithTmpFallback() {
         let command = MCPService.screencaptureCommand(relativePath: "Screenshots/UUID.png")
-        XCTAssertTrue(command.contains("mkdir -p '/Volumes/vmex/Exchange/Screenshots'"))
+        XCTAssertTrue(command.contains("d='/Volumes/vmex/Exchange/Screenshots'"))
+        XCTAssertTrue(command.contains("[ -d '/Volumes/vmex/Exchange' ] "
+                                       + "|| d='/tmp/vmcp-screenshots'"))
+        XCTAssertTrue(command.contains("mkdir -p \"$d\""))
         XCTAssertTrue(command.contains("caffeinate -u -t 2"))
-        XCTAssertTrue(command.contains("screencapture -x "
-                                       + "'/Volumes/vmex/Exchange/Screenshots/UUID.png'"))
+        XCTAssertTrue(command.hasSuffix("screencapture -x \"$d/UUID.png\""))
         XCTAssertFalse(command.contains("\n"))
     }
 
