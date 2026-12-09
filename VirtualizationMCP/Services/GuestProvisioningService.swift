@@ -80,6 +80,20 @@ final class GuestProvisioningService {
         return record
     }
 
+    /// The single record transition after one step's command attempts:
+    /// success completes (clearing any prior failure), failure revokes any
+    /// completion and records the reason. One step, one transition — the
+    /// caller cannot emit a failure for a step that succeeded.
+    static func outcome(_ record: ProvisioningEntity?,
+                        stepID: String,
+                        commandSucceeded: Bool,
+                        lastReason: String) -> ProvisioningEntity {
+        if commandSucceeded {
+            return completing(record, stepID: stepID)
+        }
+        return failing(record, stepID: stepID, reason: lastReason)
+    }
+
     // MARK: - Run
 
     private func provision(stateID: UUID) async {
@@ -154,6 +168,7 @@ final class GuestProvisioningService {
                     continue
                 }
             }
+            var commandSucceeded = false
             var lastReason = "probe failed"
             for _ in 1...Self.stepAttempts {
                 if Task.isCancelled { return }
@@ -162,12 +177,7 @@ final class GuestProvisioningService {
                                               state: state, keys: keys, password: password)
                     if Task.isCancelled { return }
                     if result.exitCode == 0 {
-                        record = Self.completing(record, stepID: step.id)
-                        persist(record, for: stateID)
-                        EventLogService.shared.log(
-                            "Guest Provisioning",
-                            "\(state.name): step '\(step.id)' completed",
-                            stateID: stateID)
+                        commandSucceeded = true
                         break
                     }
                     lastReason = result.stderr.isEmpty
@@ -178,13 +188,26 @@ final class GuestProvisioningService {
                 try? await Task.sleep(nanoseconds: UInt64(Self.stepRetryDelay) * 1_000_000_000)
             }
             if Task.isCancelled { return }
-            record = Self.failing(record, stepID: step.id, reason: lastReason)
+            // One transition per step: a same-run success must never be
+            // followed by a failure entry (measured live: an unconditional
+            // failure recording once revoked the completion the bake had
+            // just written).
+            record = Self.outcome(record, stepID: step.id,
+                                  commandSucceeded: commandSucceeded,
+                                  lastReason: lastReason)
             persist(record, for: stateID)
-            EventLogService.shared.log(
-                "Guest Provisioning",
-                "\(state.name): step '\(step.id)' failed after \(Self.stepAttempts) attempts — "
-                    + "\(step.failureHint) (\(String(lastReason.prefix(200))))",
-                level: .error, stateID: stateID)
+            if commandSucceeded {
+                EventLogService.shared.log(
+                    "Guest Provisioning",
+                    "\(state.name): step '\(step.id)' completed",
+                    stateID: stateID)
+            } else {
+                EventLogService.shared.log(
+                    "Guest Provisioning",
+                    "\(state.name): step '\(step.id)' failed after \(Self.stepAttempts) attempts — "
+                        + "\(step.failureHint) (\(String(lastReason.prefix(200))))",
+                    level: .error, stateID: stateID)
+            }
         }
         EventLogService.shared.log(
             "Guest Provisioning",

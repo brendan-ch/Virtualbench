@@ -52,4 +52,30 @@ final class GuestProvisioningLogicTests: XCTestCase {
         XCTAssertEqual(record.failed["tcc-capture"],
                        "attempt to write a readonly database")
     }
+
+    /// One step, one transition: a successful command completes and clears
+    /// the prior failure, and a failed one revokes the completion —
+    /// measured live, an unconditional failure recording once flipped a
+    /// bake that had just succeeded back to "failed".
+    func testOutcomeTransitionsEachStepExactlyOnce() {
+        var record = GuestProvisioningService.failing(nil, stepID: "tcc-capture",
+                                                      reason: "attempt to write a readonly database")
+        record = GuestProvisioningService.outcome(record, stepID: "tcc-capture",
+                                                  commandSucceeded: true,
+                                                  lastReason: "attempt to write a readonly database")
+        XCTAssertEqual(record.completed, ["tcc-capture"])
+        XCTAssertTrue(record.failed.isEmpty)
+
+        record = GuestProvisioningService.outcome(record, stepID: "tcc-capture",
+                                                  commandSucceeded: false,
+                                                  lastReason: "exit code 1")
+        XCTAssertFalse(record.completed.contains("tcc-capture"))
+        XCTAssertEqual(record.failed["tcc-capture"], "exit code 1")
+
+        record = GuestProvisioningService.outcome(record, stepID: "tcc-capture",
+                                                  commandSucceeded: true,
+                                                  lastReason: "exit code 1")
+        XCTAssertEqual(record.completed, ["tcc-capture"])
+        XCTAssertTrue(record.failed.isEmpty)
+    }
 }
