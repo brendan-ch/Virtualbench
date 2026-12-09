@@ -5,17 +5,22 @@ import XCTest
 @MainActor
 final class GuestProvisioningStepsTests: XCTestCase {
     private func steps(publicKey: String = "ssh-ed25519 AAAA KEYBODY VirtualizationMCP",
-                       guestUsername: String = "agent",
-                       vncPassword: String = "hunter2ab") -> [GuestProvisioningStep] {
+                      guestUsername: String = "agent") -> [GuestProvisioningStep] {
         GuestProvisioningSteps.all(publicKey: publicKey,
-                                   guestUsername: guestUsername,
-                                   vncPassword: vncPassword)
+                                   guestUsername: guestUsername)
     }
 
     func testAllReturnsStepsInDependencyOrder() {
         XCTAssertEqual(steps().map { $0.id }, GuestProvisioningSteps.allIDs)
         XCTAssertEqual(GuestProvisioningSteps.allIDs.first, "ssh-key")
         XCTAssertEqual(GuestProvisioningSteps.allIDs.last, "session-hygiene")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[1], "sudo-drop-in")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[2], "tcc-capture")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[3], "screen-sharing")
+    }
+
+    func testFlavorVersionBumpedSoProvisionedStatesRerun() {
+        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 2)
     }
 
     func testSSHKeyStepRunsUnprivilegedAndIsIdempotent() {
@@ -36,15 +41,52 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertEqual(step.check, "test -f /etc/sudoers.d/vmcp-agent")
     }
 
-    func testScreenSharingStepEnablesLegacyVNCWithPassword() {
-        let step = GuestProvisioningSteps.screenSharing(vncPassword: "hunter2ab")
+    func testTCCCaptureStepBakesScreenRecordingForSSHIdentities() {
+        let step = GuestProvisioningSteps.tccCapture(guestUsername: "agent")
+        XCTAssertTrue(step.requiresElevation)
+        let systemDB = "/Library/Application Support/com.apple.TCC/TCC.db"
+        let userDB = "/Users/agent/Library/Application Support/com.apple.TCC/TCC.db"
+        XCTAssertTrue(step.command.contains("/usr/bin/sqlite3 \"\(systemDB)\""))
+        XCTAssertTrue(step.command.contains("/usr/bin/sqlite3 \"\(userDB)\""))
+        for client in ["com.apple.sshd-session", "/usr/libexec/sshd-keygen-wrapper"] {
+            XCTAssertTrue(step.command.contains(
+                "'kTCCServiceScreenCapture', '\(client)'"))
+            XCTAssertTrue(step.command.contains(
+                "'kTCCServicePostEvent', '\(client)'"))
+            XCTAssertTrue(step.command.contains(
+                "'kTCCServiceAppleEvents', '\(client)'"))
+            XCTAssertTrue(step.command.contains("'com.apple.systemevents'"))
+        }
+        XCTAssertTrue(step.command.contains("INSERT OR REPLACE INTO access"))
+        XCTAssertTrue(step.command.contains("boot_uuid, last_reminded"))
+        XCTAssertTrue(step.command.contains("'UNUSED', CAST(strftime('%s','now') AS INTEGER))"))
+        XCTAssertTrue(step.command.contains("/usr/bin/pgrep -x tccd"))
+        XCTAssertTrue(step.command.contains("[ -z \"$pids\" ] || kill $pids"))
+        XCTAssertTrue(step.command.contains(" && "))
+    }
+
+    func testTCCCaptureCheckCountsScreenRecordingRowsElevated() {
+        let step = GuestProvisioningSteps.tccCapture(guestUsername: "agent")
+        XCTAssertTrue(step.check.contains("SELECT count(*) FROM access"))
+        XCTAssertTrue(step.check.contains("service='kTCCServiceScreenCapture'"))
+        XCTAssertTrue(step.check.contains("client IN ('com.apple.sshd-session',"
+                                           + "'/usr/libexec/sshd-keygen-wrapper')"))
+        XCTAssertTrue(step.check.contains("grep -qv \"^0$\""))
+        XCTAssertTrue(step.failureHint.contains("csrutil disable"))
+        XCTAssertTrue(step.failureHint.contains("debug_recovery_boot"))
+    }
+
+    func testScreenSharingStepGrantsPerUserAccessWithLegacyVNCOff() {
+        let step = GuestProvisioningSteps.screenSharing(guestUsername: "agent")
         XCTAssertTrue(step.requiresElevation)
         XCTAssertTrue(step.command.contains("/System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart"))
-        XCTAssertTrue(step.command.contains("-activate -configure -allowAccessFor -allUsers -privs -all"))
-        XCTAssertTrue(step.command.contains("-setvnclegacy -vnclegacy yes"))
-        XCTAssertTrue(step.command.contains("-setvncpw -vncpw hunter2ab"))
-        XCTAssertEqual(step.check,
-                       "launchctl print system/com.apple.screensharing >/dev/null 2>&1")
+        XCTAssertTrue(step.command.contains("-configure -clientopts -setvnclegacy -vnclegacy no"))
+        XCTAssertTrue(step.command.contains("-activate -configure -allowAccessFor -specifiedUsers -access -on -users agent -privs -all -restart -agent"))
+        XCTAssertFalse(step.command.contains("-vncpw"))
+        XCTAssertFalse(step.command.contains("-allowAccessFor -allUsers"))
+        XCTAssertTrue(step.check.contains("launchctl print system/com.apple.screensharing"))
+        XCTAssertTrue(step.check.contains("ARD_AllLocalUsers"))
+        XCTAssertTrue(step.check.contains("= \"0\" ]"))
     }
 
     func testSessionHygieneKeepsConsoleUnlockedAndAwake() {

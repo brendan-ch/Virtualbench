@@ -64,7 +64,9 @@ final class VMManagerService: ObservableObject {
 
     /// Starts a state's VM. Optionally claims the single agentic session lease
     /// for the caller, which fails if another session already owns the state.
-    func start(stateID: UUID, sessionID: String? = nil) async throws {
+    /// A recovery boot targets recoveryOS instead of the installed volume and
+    /// skips post-setup provisioning (recoveryOS answers no SSH).
+    func start(stateID: UUID, sessionID: String? = nil, recoveryBoot: Bool = false) async throws {
         guard let state = library.state(withID: stateID) else {
             throw LibraryError.stateNotFound(stateID)
         }
@@ -102,8 +104,16 @@ final class VMManagerService: ObservableObject {
         controllers[stateID] = controller
         trackRunState(of: controller, for: stateID)
         do {
-            try await controller.start(image: image, state: state)
-            provisioning.beginProvisioning(stateID: stateID)
+            try await controller.start(image: image, state: state, recoveryBoot: recoveryBoot)
+            if recoveryBoot {
+                EventLogService.shared.log(
+                    "Virtualization",
+                    "Recovery boot for state \(stateID.uuidString); post-setup steps "
+                        + "were skipped and run on the next normal start",
+                    stateID: stateID)
+            } else {
+                provisioning.beginProvisioning(stateID: stateID)
+            }
         } catch {
             // Never leave a lease held by a session whose start failed.
             if let sessionID {

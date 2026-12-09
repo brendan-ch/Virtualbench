@@ -14,20 +14,16 @@ struct GuestProvisioningStep: Equatable {
 
 /// The default post-setup flavor, in dependency order: the SSH key lands
 /// first so later steps can authenticate with it, then the sudo drop-in
-/// every elevated step relies on, then the Screen Sharing enable that
-/// host-side capture connects through, and the session hygiene that keeps
-/// the auto-logged-in console from ever locking.
+/// every elevated step relies on, then the TCC bake that lets an SSH
+/// session run `screencapture` in the guest (needs SIP off in the state),
+/// the Screen Sharing enable Apple's own viewer connects through, and the
+/// session hygiene that keeps the auto-logged-in console from ever
+/// locking.
 enum GuestProvisioningSteps {
-    static let flavorVersion = 1
+    static let flavorVersion = 2
 
-    static let allIDs = ["ssh-key", "sudo-drop-in", "screen-sharing", "session-hygiene"]
-
-    /// The legacy VNC password derived from the managed guest password: both
-    /// the provisioning step that installs it and the host-side capture that
-    /// authenticates with it use this one derivation.
-    static func legacyVNCPassword(managedPassword: String) -> String {
-        String(managedPassword.prefix(8))
-    }
+    static let allIDs = ["ssh-key", "sudo-drop-in", "tcc-capture", "screen-sharing",
+                         "session-hygiene"]
 
     /// Human-readable guidance appended to a failed step's status entry.
     static func hint(for stepID: String) -> String {
@@ -36,8 +32,13 @@ enum GuestProvisioningSteps {
             return "the managed SSH public key could not be installed for the guest account"
         case "sudo-drop-in":
             return "passwordless sudo could not be installed in the guest"
+        case "tcc-capture":
+            return "the Screen Recording grant for SSH captures could not be baked; "
+                + "SIP must be disabled in this state — boot into Recovery with "
+                + "debug_recovery_boot, run csrutil disable in the recovery Terminal "
+                + "with the managed credentials, and reboot the guest"
         case "screen-sharing":
-            return "the guest's Screen Sharing could not be enabled for host-side capture"
+            return "the guest's Screen Sharing could not be enabled for remote viewing"
         case "session-hygiene":
             return "the guest console could not be kept unlocked and always-on"
         default:
@@ -46,11 +47,11 @@ enum GuestProvisioningSteps {
     }
 
     static func all(publicKey: String,
-                     guestUsername: String,
-                     vncPassword: String) -> [GuestProvisioningStep] {
+                     guestUsername: String) -> [GuestProvisioningStep] {
         [sshKey(publicKey: publicKey),
          sudoDropIn(guestUsername: guestUsername),
-         screenSharing(vncPassword: vncPassword),
+         tccCapture(guestUsername: guestUsername),
+         screenSharing(guestUsername: guestUsername),
          sessionHygiene(guestUsername: guestUsername)]
     }
 
@@ -83,19 +84,91 @@ enum GuestProvisioningSteps {
             failureHint: hint(for: "sudo-drop-in"))
     }
 
-    /// Turns on the guest's own Screen Sharing with legacy VNC access, the
-    /// privileged system service that host-side capture reads frames from —
-    /// no TCC grant exists to obtain because a system daemon does the work.
-    static func screenSharing(vncPassword: String) -> GuestProvisioningStep {
+    /// Bakes the TCC grants an SSH session needs to capture and drive the
+    /// guest's screen: Screen Recording (`kTCCServiceScreenCapture`) for
+    /// both attribution identities macOS uses for sshd (the session bundle
+    /// and the keygen-wrapper path), plus PostEvent and AppleEvents →
+    /// System Events for input driving. Requires SIP off in the state —
+    /// with SIP on the system TCC.db is read-only even to root, so this
+    /// step fails until recovery's `csrutil disable` has run (see the
+    /// hint). The full-column INSERT shape matches the schema macOS 26+
+    /// expects (csreq NULL for Apple platform binaries, boot_uuid UNUSED).
+    static func tccCapture(guestUsername: String) -> GuestProvisioningStep {
+        let systemDB = "/Library/Application Support/com.apple.TCC/TCC.db"
+        let userDB = "/Users/\(guestUsername)/Library/Application Support/com.apple.TCC/TCC.db"
+        let captureAndInput = [
+            tccInsertSQL(service: "kTCCServiceScreenCapture",
+                         client: "com.apple.sshd-session", clientType: 0),
+            tccInsertSQL(service: "kTCCServiceScreenCapture",
+                         client: "/usr/libexec/sshd-keygen-wrapper", clientType: 1),
+            tccInsertSQL(service: "kTCCServicePostEvent",
+                         client: "com.apple.sshd-session", clientType: 0),
+            tccInsertSQL(service: "kTCCServicePostEvent",
+                         client: "/usr/libexec/sshd-keygen-wrapper", clientType: 1),
+        ]
+        let appleEvents = [
+            tccInsertSQL(service: "kTCCServiceAppleEvents",
+                         client: "com.apple.sshd-session", clientType: 0,
+                         indirectObjectIdentifier: "com.apple.systemevents"),
+            tccInsertSQL(service: "kTCCServiceAppleEvents",
+                         client: "/usr/libexec/sshd-keygen-wrapper", clientType: 1,
+                         indirectObjectIdentifier: "com.apple.systemevents"),
+        ]
+        let run = { (db: String, sql: String) in
+            "/usr/bin/sqlite3 \"\(db)\" \"\(sql)\""
+        }
+        let system = captureAndInput.map { run(systemDB, $0) }
+        let user = (captureAndInput + appleEvents).map { run(userDB, $0) }
+        let restartTCCd = "pids=\"$(/usr/bin/pgrep -x tccd)\"; "
+            + "[ -z \"$pids\" ] || kill $pids"
+        let checkSQL = "SELECT count(*) FROM access WHERE "
+            + "service='kTCCServiceScreenCapture' AND client IN "
+            + "('com.apple.sshd-session','/usr/libexec/sshd-keygen-wrapper')"
+        return GuestProvisioningStep(
+            id: "tcc-capture",
+            requiresElevation: true,
+            command: (system + user).joined(separator: " && ") + " && " + restartTCCd,
+            check: "/usr/bin/sqlite3 \"\(systemDB)\" \"\(checkSQL)\" "
+                + "| /usr/bin/grep -qv \"^0$\"",
+            failureHint: hint(for: "tcc-capture"))
+    }
+
+    /// The full-column INSERT the macOS 26+ TCC schema expects; csreq is
+    /// NULL for Apple platform binaries, whose identity TCC already knows.
+    static func tccInsertSQL(service: String,
+                             client: String,
+                             clientType: Int,
+                             indirectObjectIdentifier: String = "UNUSED") -> String {
+        "INSERT OR REPLACE INTO access (service, client, client_type, "
+            + "auth_value, auth_reason, auth_version, csreq, policy_id, "
+            + "indirect_object_identifier_type, indirect_object_identifier, "
+            + "indirect_object_code_identity, flags, last_modified, pid, "
+            + "pid_version, boot_uuid, last_reminded) "
+            + "VALUES ('\(service)', '\(client)', \(clientType), 2, 4, 1, "
+            + "NULL, NULL, 0, '\(indirectObjectIdentifier)', NULL, 0, "
+            + "CAST(strftime('%s','now') AS INTEGER), NULL, NULL, 'UNUSED', "
+            + "CAST(strftime('%s','now') AS INTEGER))"
+    }
+
+    /// Turns on the guest's own Screen Sharing for the managed account only
+    /// (ARD_AllLocalUsers=0, legacy VNC off), the mode Apple's Screen
+    /// Sharing.app authenticates to; interactive control still works while
+    /// the password-bearing legacy VNC toggle stays disabled.
+    static func screenSharing(guestUsername: String) -> GuestProvisioningStep {
         let kickstart = "/System/Library/CoreServices/RemoteManagement/ARDAgent.app"
             + "/Contents/Resources/kickstart"
         return GuestProvisioningStep(
             id: "screen-sharing",
             requiresElevation: true,
-            command: "\(kickstart) -activate -configure -allowAccessFor -allUsers "
-                + "-privs -all -clientopts -setvnclegacy -vnclegacy yes "
-                + "-setvncpw -vncpw \(vncPassword)",
-            check: "launchctl print system/com.apple.screensharing >/dev/null 2>&1",
+            command: "\(kickstart) -configure -clientopts -setvnclegacy "
+                + "-vnclegacy no; "
+                + "\(kickstart) -activate -configure -allowAccessFor "
+                + "-specifiedUsers -access -on -users \(guestUsername) "
+                + "-privs -all -restart -agent",
+            check: "launchctl print system/com.apple.screensharing >/dev/null 2>&1 "
+                + "&& [ \"$(defaults read /Library/Preferences/"
+                + "com.apple.RemoteManagement.plist ARD_AllLocalUsers "
+                + "2>/dev/null)\" = \"0\" ]",
             failureHint: hint(for: "screen-sharing"))
     }
 

@@ -145,6 +145,7 @@ final class MCPService {
         case .screenshot: return try await runScreenshot(arguments)
         case .readLog: return textContent(try runReadLog(arguments))
         case .provisioningStatus: return textContent(try runProvisioningStatus(arguments))
+        case .debugRecoveryBoot: return textContent(try await runDebugRecoveryBoot(arguments))
         }
     }
 
@@ -466,10 +467,11 @@ final class MCPService {
 
     // MARK: - Screenshot
 
-    /// Captures the guest's screen over the guest's own Screen Sharing
-    /// service (legacy VNC on port 5900): the guest's privileged daemon does
-    /// the capture, so no guest TCC permission and no host window are
-    /// involved. Requires the provisioning step that enables Screen Sharing.
+    /// Captures the guest's screen in the guest: `screencapture` runs over
+    /// SSH on key auth and writes the PNG through the Exchange share, where
+    /// the host reads it back. Requires the tcc-capture post-setup step,
+    /// which bakes the Screen Recording grant SSH sessions need — and that
+    /// step needs SIP disabled in the state (see debug_recovery_boot).
     private func runScreenshot(_ arguments: [String: JSONValue]) async throws -> [JSONValue] {
         let stateID = try uuidArgument(arguments["state_id"])
         guard let state = library.state(withID: stateID) else {
@@ -487,20 +489,28 @@ final class MCPService {
             throw LibraryError.io("No DHCP lease found for this state's MAC yet; "
                 + "wait for the guest to finish booting, or pass host=<IP>.")
         }
-        guard let managedPassword = try? library.guestCredentials.password() else {
-            throw LibraryError.io("The managed guest password is unavailable; screenshot "
-                + "needs it to authenticate to the guest's Screen Sharing.")
+        let keys = try sshKeys.ensureKeyMaterial(password: nil)
+        let timeout = arguments["timeout_seconds"]?.intValue ?? GuestSSH.defaultTimeoutSeconds
+        let relativePath = "Screenshots/\(stateID.uuidString).png"
+        let result = try await GuestSSH.runCommand(
+            state: state,
+            user: GuestCredentialsStore.guestUsername,
+            command: Self.screencaptureCommand(relativePath: relativePath),
+            host: host,
+            password: nil,
+            timeoutSeconds: timeout,
+            keys: keys)
+        guard result.exitCode == 0 else {
+            throw LibraryError.io(
+                "The in-guest screencapture failed with exit code \(result.exitCode): "
+                    + result.stderr)
         }
-        let timeout = arguments["timeout_seconds"]?.intValue
-            ?? VNCScreencaptureService.defaultTimeoutSeconds
-        let vncPassword = GuestProvisioningSteps.legacyVNCPassword(
-            managedPassword: managedPassword)
-
-        let png = try await Task.detached(priority: .utility) {
-            try VNCScreencaptureService.capturePNG(host: host,
-                                                   password: vncPassword,
-                                                   timeoutSeconds: timeout)
-        }.value
+        let pngURL = library.exchangeDirectory().appendingPathComponent(relativePath)
+        let png = try await waitForPNG(at: pngURL)
+        try? FileManager.default.removeItem(at: pngURL)
+        guard png.starts(with: [0x89, 0x50, 0x4E, 0x47]) else {
+            throw LibraryError.io("The captured file is not a valid PNG.")
+        }
         return [
             .object([
                 "type": .string("image"),
@@ -509,10 +519,58 @@ final class MCPService {
             ]),
             .object([
                 "type": .string("text"),
-                "text": .string("PNG, \(png.count) bytes, captured over the guest's "
-                                + "Screen Sharing — no guest TCC, no host window."),
+                "text": .string("PNG, \(png.count) bytes, captured in the guest "
+                                + "with screencapture over SSH."),
             ]),
         ]
+    }
+
+    /// Pure for tests: the in-guest capture command. `caffeinate -u` wakes
+    /// the display so the frame is not a sleep-dimmed one, and the share
+    /// directory is created up front because a fresh guest has no
+    /// Screenshots folder yet.
+    static func screencaptureCommand(relativePath: String) -> String {
+        "mkdir -p '\(ProjectExchangeService.guestPath(for: "Screenshots"))'; "
+            + "caffeinate -u -t 2; screencapture -x "
+            + "'\(ProjectExchangeService.guestPath(for: relativePath))'"
+    }
+
+    /// Polls briefly for the guest-written PNG to appear on the host side
+    /// of the Exchange share; virtiofs writes are normally visible by the
+    /// time the SSH command has returned.
+    private func waitForPNG(at url: URL) async throws -> Data {
+        let deadline = Date().addingTimeInterval(10)
+        while true {
+            if let data = try? Data(contentsOf: url), !data.isEmpty {
+                return data
+            }
+            guard Date() < deadline else {
+                throw LibraryError.io("The captured PNG did not appear on the host "
+                    + "side of the Exchange share at \(url.path).")
+            }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+    }
+
+    // MARK: - Recovery boot
+
+    /// Boots a stopped state into macOS Recovery — the temporary debug
+    /// affordance for the SIP-off flow. A human then types `csrutil
+    /// disable` with the managed credentials into the recovery Terminal
+    /// through the state's display window; the boot-policy change lands in
+    /// the state's overlay, and the tcc-capture step succeeds on the next
+    /// normal start. No provisioning runs for a recovery boot.
+    private func runDebugRecoveryBoot(_ arguments: [String: JSONValue]) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        try await vmManager.start(stateID: stateID, recoveryBoot: true)
+        return "State \u{201C}\(state.name)\u{201D} is booting into macOS Recovery. Open its "
+            + "display window, run `csrutil disable` in the recovery Terminal with the "
+            + "managed \(GuestCredentialsStore.guestUsername) credentials, then reboot "
+            + "the guest so the change lands in the state's overlay. Post-setup steps "
+            + "were skipped for this boot; the next normal start re-runs them."
     }
 
     // MARK: - Argument helpers
@@ -554,7 +612,8 @@ enum MCPTool {
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
-         .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus]
+         .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus,
+         .debugRecoveryBoot]
     }
 
     case listImages
@@ -571,6 +630,7 @@ enum MCPTool {
     case screenshot
     case readLog
     case provisioningStatus
+    case debugRecoveryBoot
 
     var name: String {
         switch self {
@@ -588,6 +648,7 @@ enum MCPTool {
         case .screenshot: return "screenshot"
         case .readLog: return "read_log"
         case .provisioningStatus: return "provisioning_status"
+        case .debugRecoveryBoot: return "debug_recovery_boot"
         }
     }
 
@@ -620,11 +681,13 @@ enum MCPTool {
         case .vmIP:
             return "Get a running VM state's guest IP address given its state ID: resolved from the system DHCP lease keyed by the state's MAC address, with a NAT-subnet probe as fallback. No host-side commands or in-guest lookups are needed."
         case .screenshot:
-            return "Capture a screenshot of a running VM state's guest desktop over the guest's own Screen Sharing service (legacy VNC on port 5900): the guest's system daemon does the capture, so no guest permissions and no host window are involved, and the PNG comes back as image content. Requires the post-setup step that enables Screen Sharing — call provisioning_status when the connection is refused."
+            return "Capture a screenshot of a running VM state's guest desktop by running the guest's own screencapture over SSH (key auth) and reading the PNG back through the Exchange share; the PNG comes back as image content. Requires the tcc-capture post-setup step, which bakes the Screen Recording grants SSH sessions need and needs SIP disabled in the state — see provisioning_status and debug_recovery_boot when the capture fails."
         case .readLog:
             return "Read the app's event log: VM lifecycle events (starts, boots, restores, saves, stops, delegate transitions), session leases, and every MCP tool call with its outcome, plus errors. Use it to debug what actually happened after a failed call. Filters: level (info/warning/error), component (e.g. Virtualization, MCP, Library, MCP Server), since (ISO 8601 timestamp), limit (default 100). Entries are returned oldest first as JSON with ISO timestamps; passwords and archives are redacted."
         case .provisioningStatus:
-            return "Post-setup provisioning status for VM states: which guest setup steps (managed SSH key, passwordless sudo, Screen Sharing enable, session hygiene) are completed, failed with reasons and hints, or pending. Pass state_id for one state; omit it for all states. Steps run automatically right after a state starts — this tool never triggers them; a failed step is retried on the next start."
+            return "Post-setup provisioning status for VM states: which guest setup steps (managed SSH key, passwordless sudo, TCC capture grants, Screen Sharing enable, session hygiene) are completed, failed with reasons and hints, or pending. Pass state_id for one state; omit it for all states. Steps run automatically right after a state starts — this tool never triggers them; a failed step is retried on the next start."
+        case .debugRecoveryBoot:
+            return "Temporary debug affordance for the SIP-off flow: boot a stopped VM state into macOS Recovery so SIP can be disabled for that state. Open the state's display window, run `csrutil disable` in the recovery Terminal with the managed agent credentials, then reboot the guest — the boot-policy change lands in the state's overlay and the tcc-capture step (which the screenshot tool needs) succeeds on the next normal start. No provisioning runs for a recovery boot."
         }
     }
 
@@ -691,6 +754,9 @@ enum MCPTool {
         case .provisioningStatus:
             properties["state_id"] = .object(["type": .string("string"),
                                               "description": .string("One state's status; all states when omitted.")])
+        case .debugRecoveryBoot:
+            properties["state_id"] = .object(["type": .string("string")])
+            required = [.string("state_id")]
         }
 
         var schema: [String: JSONValue] = [

@@ -50,7 +50,9 @@ final class VMControllerService: NSObject {
 
     /// Boots the state's VM. If a saved machine state exists it is restored
     /// (falling back to a fresh boot if restore fails, per Apple's sample).
-    func start(image: VMImageEntity, state: VMStateEntity) async throws {
+    /// A recovery boot always boots fresh — restoring would ignore the
+    /// recoveryOS request — and targets recoveryOS instead of the volume.
+    func start(image: VMImageEntity, state: VMStateEntity, recoveryBoot: Bool = false) async throws {
         guard !runState.isActive else {
             throw LibraryError.stateBusy(state.id, reason: "VM is already running or transitioning")
         }
@@ -61,7 +63,8 @@ final class VMControllerService: NSObject {
                 + "\(state.extraDisks.count) extra disk(s), "
                 + (state.savedStateFileName == nil
                     ? "no saved machine state"
-                    : "saved machine state present"),
+                    : "saved machine state present")
+                + (recoveryBoot ? ", macOS Recovery" : ""),
             stateID: state.id)
         runState = .starting
         do {
@@ -72,7 +75,11 @@ final class VMControllerService: NSObject {
             machine.delegate = self
             self.machine = machine
 
-            if let savedFileName = state.savedStateFileName,
+            if recoveryBoot {
+                EventLogService.shared.log("Virtualization", "Booting into macOS Recovery",
+                                           stateID: state.id)
+                try await boot(machine: machine, image: image, recoveryBoot: true)
+            } else if let savedFileName = state.savedStateFileName,
                let store,
                FileManager.default.fileExists(
                    atPath: store.stateDirectory(state.id)
@@ -99,26 +106,32 @@ final class VMControllerService: NSObject {
     /// Boots the state's VM fresh. Fresh installs from macOS 27+ images are
     /// provisioned at first boot with the app-managed agent account: Remote
     /// Login enabled, automatic login, so agents need no in-guest setup.
-    private func boot(machine: VZVirtualMachine, image: VMImageEntity) async throws {
+    /// A recovery boot targets recoveryOS instead and skips provisioning,
+    /// which only applies to the installed volume's first boot.
+    private func boot(machine: VZVirtualMachine, image: VMImageEntity,
+                      recoveryBoot: Bool = false) async throws {
         let startOptions = VZMacOSVirtualMachineStartOptions()
-        do {
-            if let store,
-               let password = try? store.guestCredentials.password() {
-                let provisioning = VZMacGuestProvisioningOptions()
-                provisioning.fullName = GuestCredentialsStore.guestFullName
-                provisioning.username = GuestCredentialsStore.guestUsername
-                provisioning.password = password
-                provisioning.logsInAutomatically = true
-                provisioning.enablesRemoteLogin = true
-                try startOptions.setGuestProvisioning(provisioning)
+        Self.applyRecoveryBoot(startOptions, recoveryBoot: recoveryBoot)
+        if !recoveryBoot {
+            do {
+                if let store,
+                   let password = try? store.guestCredentials.password() {
+                    let provisioning = VZMacGuestProvisioningOptions()
+                    provisioning.fullName = GuestCredentialsStore.guestFullName
+                    provisioning.username = GuestCredentialsStore.guestUsername
+                    provisioning.password = password
+                    provisioning.logsInAutomatically = true
+                    provisioning.enablesRemoteLogin = true
+                    try startOptions.setGuestProvisioning(provisioning)
+                }
+            } catch {
+                // Provisioning is best-effort: older SDKs, invalid credentials, or
+                // unsupported guests just boot unprovisioned.
+                NSLog("VirtualizationMCP: guest provisioning unavailable: \(error)")
+                EventLogService.shared.log("Virtualization",
+                                    "Guest provisioning unavailable: \(error.localizedDescription)",
+                                    level: .warning)
             }
-        } catch {
-            // Provisioning is best-effort: older SDKs, invalid credentials, or
-            // unsupported guests just boot unprovisioned.
-            NSLog("VirtualizationMCP: guest provisioning unavailable: \(error)")
-            EventLogService.shared.log("Virtualization",
-                                "Guest provisioning unavailable: \(error.localizedDescription)",
-                                level: .warning)
         }
         let startError: (any Error)? = await withCheckedContinuation { continuation in
             machine.start(options: startOptions) { error in
@@ -128,6 +141,13 @@ final class VMControllerService: NSObject {
         if let startError {
             throw startError
         }
+    }
+
+    /// Pure for tests: recovery boots ask VZ for recoveryOS instead of the
+    /// installed volume; the flag is what `csrutil disable` typing depends on.
+    static func applyRecoveryBoot(_ options: VZMacOSVirtualMachineStartOptions,
+                                  recoveryBoot: Bool) {
+        options.startUpFromMacOSRecovery = recoveryBoot
     }
 
     private func restore(machine: VZVirtualMachine, state: VMStateEntity, image: VMImageEntity) async throws {

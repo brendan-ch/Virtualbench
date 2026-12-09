@@ -46,6 +46,17 @@ final class ScreenshotServiceTests: XCTestCase {
         XCTAssertNil(properties["elevated"])
         XCTAssertEqual(tool.inputSchema.objectValue?["required"]?.arrayValue?
             .compactMap { $0.stringValue }, ["state_id"])
+        XCTAssertTrue(tool.description.contains("screencapture"))
+        XCTAssertTrue(tool.description.contains("tcc-capture"))
+    }
+
+    func testScreencaptureCommandRunsInGuestThroughTheExchangeShare() {
+        let command = MCPService.screencaptureCommand(relativePath: "Screenshots/UUID.png")
+        XCTAssertTrue(command.contains("mkdir -p '/Volumes/vmex/Exchange/Screenshots'"))
+        XCTAssertTrue(command.contains("caffeinate -u -t 2"))
+        XCTAssertTrue(command.contains("screencapture -x "
+                                       + "'/Volumes/vmex/Exchange/Screenshots/UUID.png'"))
+        XCTAssertFalse(command.contains("\n"))
     }
 
     func testScreenshotOnUnknownStateReturnsToolError() async throws {
