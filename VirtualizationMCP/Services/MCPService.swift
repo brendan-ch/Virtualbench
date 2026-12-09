@@ -146,6 +146,9 @@ final class MCPService {
         case .readLog: return textContent(try runReadLog(arguments))
         case .provisioningStatus: return textContent(try runProvisioningStatus(arguments))
         case .debugRecoveryBoot: return textContent(try await runDebugRecoveryBoot(arguments))
+        case .uiElements: return textContent(try await runUIElements(arguments))
+        case .uiPress: return textContent(try await runUIPress(arguments))
+        case .uiType: return textContent(try await runUIType(arguments))
         }
     }
 
@@ -580,6 +583,106 @@ final class MCPService {
         }
     }
 
+    // MARK: - Guest UI driving
+
+    /// Runs one guest AX helper invocation as the guest user (never root —
+    /// the TCC grants are baked for the sshd attribution identities). The
+    /// helper binary is pushed from the app bundle into the guest's /tmp on
+    /// the same SSH round trip.
+    private func runUIHelper(_ arguments: [String: JSONValue],
+                             invocation: () -> String) async throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        guard vmManager.runState(for: stateID).isActive else {
+            throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
+        }
+        let keys = try sshKeys.ensureKeyMaterial(password: nil)
+        let host: String
+        if let override = arguments["host"]?.stringValue, !override.isEmpty {
+            host = override
+        } else {
+            host = try await GuestSSH.resolveGuestAddress(for: state, keys: keys)
+        }
+        guard let base64 = GuestAXCommands.helperBase64() else {
+            throw LibraryError.io("\(GuestAXCommands.helperName) is not embedded in "
+                + "the app bundle; rebuild the app.")
+        }
+        let command = GuestAXCommands.command(base64: base64, invocation())
+        let result = try await GuestSSH.runElevatedCommand(
+            state: state,
+            user: GuestCredentialsStore.guestUsername,
+            command: command,
+            host: host,
+            password: nil,
+            elevated: false,
+            managedPassword: nil,
+            timeoutSeconds: 30,
+            keys: keys)
+        guard result.exitCode == 0 else {
+            throw LibraryError.io(Self.axFailureDescription(exitCode: result.exitCode,
+                                                           stderr: result.stderr))
+        }
+        return result.stdout
+    }
+
+    /// Turns a helper failure into an agent-facing message: process/element
+    /// misses carry the helper's own listing, and an AX -25204 routes the
+    /// agent to provisioning_status for the Accessibility grant.
+    static func axFailureDescription(exitCode: Int32, stderr: String) -> String {
+        var text: String
+        switch exitCode {
+        case 3:
+            text = "process not found in the guest: " + stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        case 4:
+            text = "element not found; the helper listed what is available:\n" + stderr
+        default:
+            text = "The guest UI helper failed with exit code \(exitCode): \(stderr)"
+        }
+        if stderr.contains("-25204") {
+            text += "\n(hint: \(GuestProvisioningSteps.hint(for: "tcc-automation")))"
+        }
+        return text
+    }
+
+    private func runUIElements(_ arguments: [String: JSONValue]) async throws -> String {
+        let process = try stringArgument(arguments["process"], "process")
+        return try await runUIHelper(arguments) {
+            GuestAXCommands.uiElementsCommand(process: process)
+        }
+    }
+
+    private func runUIPress(_ arguments: [String: JSONValue]) async throws -> String {
+        let process = try stringArgument(arguments["process"], "process")
+        let title = try stringArgument(arguments["title"], "title")
+        let role = arguments["role"]?.stringValue ?? "AXButton"
+        let mode = arguments["mode"]?.stringValue ?? "ax"
+        guard mode == "ax" || mode == "click" else {
+            throw LibraryError.io("mode must be \"ax\" or \"click\".")
+        }
+        let outcome = try await runUIHelper(arguments) {
+            GuestAXCommands.uiPressCommand(process: process, role: role,
+                                           title: title, mode: mode)
+        }
+        EventLogService.shared.log("MCP",
+                            "ui_press: \(process) \(role) '\(title)' mode=\(mode): \(outcome.trimmingCharacters(in: .whitespacesAndNewlines))",
+                            stateID: try uuidArgument(arguments["state_id"]))
+        return outcome
+    }
+
+    private func runUIType(_ arguments: [String: JSONValue]) async throws -> String {
+        let process = try stringArgument(arguments["process"], "process")
+        let text = try stringArgument(arguments["text"], "text")
+        let outcome = try await runUIHelper(arguments) {
+            GuestAXCommands.uiTypeCommand(process: process, text: text)
+        }
+        EventLogService.shared.log("MCP",
+                            "ui_type: \(process): \(outcome.trimmingCharacters(in: .whitespacesAndNewlines))",
+                            stateID: try uuidArgument(arguments["state_id"]))
+        return outcome
+    }
+
     // MARK: - Recovery boot
 
     /// Boots a stopped state into macOS Recovery — the temporary debug
@@ -641,7 +744,7 @@ enum MCPTool {
         [.listImages, .listStates, .startVM, .stopVM,
          .uploadProject, .attachProject, .detachProject, .listProjects,
          .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus,
-         .debugRecoveryBoot]
+         .debugRecoveryBoot, .uiElements, .uiPress, .uiType]
     }
 
     case listImages
@@ -659,6 +762,9 @@ enum MCPTool {
     case readLog
     case provisioningStatus
     case debugRecoveryBoot
+    case uiElements
+    case uiPress
+    case uiType
 
     var name: String {
         switch self {
@@ -677,6 +783,9 @@ enum MCPTool {
         case .readLog: return "read_log"
         case .provisioningStatus: return "provisioning_status"
         case .debugRecoveryBoot: return "debug_recovery_boot"
+        case .uiElements: return "ui_elements"
+        case .uiPress: return "ui_press"
+        case .uiType: return "ui_type"
         }
     }
 
@@ -716,6 +825,12 @@ enum MCPTool {
             return "Post-setup provisioning status for VM states: which guest setup steps (managed SSH key, passwordless sudo, TCC capture grants, Screen Sharing enable, session hygiene) are completed, failed with reasons and hints, or pending. Pass state_id for one state; omit it for all states. Steps run automatically right after a state starts — this tool never triggers them; a failed step is retried on the next start."
         case .debugRecoveryBoot:
             return "Temporary debug affordance for the SIP-off flow: boot a stopped VM state into macOS Recovery so SIP can be disabled for that state. Open the state's display window, run `csrutil disable` in the recovery Terminal with the managed agent credentials, then reboot the guest — the boot-policy change lands in the state's overlay and the tcc-capture step (which the screenshot tool needs) succeeds on the next normal start. No provisioning runs for a recovery boot."
+        case .uiElements:
+            return "Dump a running VM state guest app's accessibility (AX) tree as a JSON array of elements: role, title, value, position, size, available actions. Read exact button titles from this dump before calling ui_press — press matching is role+exact-title. Requires post-setup provisioning complete (Accessibility + PostEvent TCC grants; see provisioning_status). Verify presses with this tool again (element values) or with screenshot."
+        case .uiPress:
+            return "Press a button (or any AX element) in a running VM state guest app by role + exact title — get exact titles from ui_elements. Default path is the AX press action; mode=\"click\" forces the CGEventPostToPid click at the element's center (the tool response says which path ran). Requires post-setup provisioning complete (see provisioning_status); a -25204 error means the Accessibility grant is missing."
+        case .uiType:
+            return "Type text into a running VM state guest app as focus-independent keystrokes via CGEventPostToPid (printable ASCII, tab, return). Verify the result with ui_elements (text values) or screenshot. Requires post-setup provisioning complete (see provisioning_status)."
         }
     }
 
@@ -785,6 +900,36 @@ enum MCPTool {
         case .debugRecoveryBoot:
             properties["state_id"] = .object(["type": .string("string")])
             required = [.string("state_id")]
+        case .uiElements:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["process"] = .object(["type": .string("string"),
+                                             "description": .string("Process name to resolve via pgrep -f (e.g. Calculator).")])
+            properties["host"] = .object(["type": .string("string"),
+                                          "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
+            required = [.string("state_id"), .string("process")]
+        case .uiPress:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["process"] = .object(["type": .string("string"),
+                                             "description": .string("Process name to resolve via pgrep -f (e.g. Calculator).")])
+            properties["title"] = .object(["type": .string("string"),
+                                           "description": .string("Exact element title, case-sensitive, from ui_elements.")])
+            properties["role"] = .object(["type": .string("string"),
+                                          "description": .string("AX role to match (default AXButton).")])
+            properties["mode"] = .object(["type": .string("string"),
+                                          "enum": .array([.string("ax"), .string("click")]),
+                                          "description": .string("ax (default) tries the AX press action first and falls back to a click; click forces the CGEventPostToPid click.")])
+            properties["host"] = .object(["type": .string("string"),
+                                          "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
+            required = [.string("state_id"), .string("process"), .string("title")]
+        case .uiType:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["process"] = .object(["type": .string("string"),
+                                             "description": .string("Process name to resolve via pgrep -f (e.g. TextEdit).")])
+            properties["text"] = .object(["type": .string("string"),
+                                          "description": .string("Text to type (printable ASCII, \\t, \\r).")])
+            properties["host"] = .object(["type": .string("string"),
+                                          "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
+            required = [.string("state_id"), .string("process"), .string("text")]
         }
 
         var schema: [String: JSONValue] = [
