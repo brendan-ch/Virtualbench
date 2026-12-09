@@ -25,42 +25,6 @@ final class ProjectExchangeService {
             + "/\(VMConfigurationBuilder.exchangeShareName)/" + relativePath
     }
 
-    // MARK: - Upload
-
-    /// Materializes a (possibly gzipped) tar archive under `Uploads/<name>`,
-    /// replacing any previous upload of the same name; the old content stays
-    /// visible until the swap, so guests never see a missing directory.
-    func uploadProject(name: String, archiveData: Data) throws -> URL {
-        let cleanName = try sanitizedProjectName(name)
-        let stagingURL = uploadsURL.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: stagingURL, withIntermediateDirectories: true)
-
-        let archiveURL = uploadsURL.appendingPathComponent(".archive-\(UUID().uuidString).tar")
-        try archiveData.write(to: archiveURL, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: archiveURL) }
-
-        do {
-            try runTar(arguments: ["-xf", archiveURL.path, "-C", stagingURL.path])
-            let entries = try FileManager.default.contentsOfDirectory(atPath: stagingURL.path)
-            guard !entries.isEmpty else {
-                throw LibraryError.io("The uploaded archive is empty.")
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: stagingURL)
-            throw error
-        }
-
-        let target = uploadsURL.appendingPathComponent(cleanName, isDirectory: true)
-        let displaced = uploadsURL.appendingPathComponent(".staging-old-\(UUID().uuidString)", isDirectory: true)
-        do {
-            try Self.swapIn(source: stagingURL, target: target, displaced: displaced)
-        } catch {
-            try? FileManager.default.removeItem(at: stagingURL)
-            throw error
-        }
-        return target
-    }
-
     // MARK: - Attach / detach
 
     /// Attaches a project to the Exchange root via symlink. With no host path,
@@ -207,20 +171,5 @@ final class ProjectExchangeService {
             throw LibraryError.invalidName
         }
         return clean
-    }
-
-    private func runTar(arguments: [String]) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        process.arguments = arguments
-        let stderr = Pipe()
-        process.standardError = stderr
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let data = stderr.fileHandleForReading.readDataToEndOfFile()
-            let message = String(data: data, encoding: .utf8) ?? ""
-            throw LibraryError.io("tar failed: \(String(message.prefix(300)))")
-        }
     }
 }

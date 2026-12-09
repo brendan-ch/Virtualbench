@@ -110,12 +110,12 @@ final class MCPService {
         }
     }
 
-    /// Renders tool-call arguments for the log with secrets and huge payloads
-    /// (guest passwords, uploaded archives) replaced by placeholders.
+    /// Renders tool-call arguments for the log with secrets (guest
+    /// passwords) replaced by placeholders.
     private static func sanitized(_ arguments: [String: JSONValue]) -> String {
         arguments.sorted { $0.key < $1.key }.map { key, value in
             let rendered: String
-            if key == "password" || key == "archive_base64" {
+            if key == "password" {
                 rendered = "<redacted>"
             } else {
                 let text = value.stringValue ?? value.encodedString
@@ -135,7 +135,6 @@ final class MCPService {
         case .listStates: return textContent(try runListStates())
         case .startVM: return textContent(try await runStartVM(arguments))
         case .stopVM: return textContent(try await runStopVM(arguments))
-        case .uploadProject: return textContent(try runUploadProject(arguments))
         case .attachProject: return textContent(try await runAttachProject(arguments))
         case .detachProject: return textContent(try runDetachProject(arguments))
         case .listProjects: return textContent(try runListProjects())
@@ -273,14 +272,6 @@ final class MCPService {
             })
         }
         return .object(entry)
-    }
-
-    private func runUploadProject(_ arguments: [String: JSONValue]) throws -> String {
-        let name = try stringArgument(arguments["name"], "name")
-        let archive = try base64Argument(arguments["archive_base64"])
-        let target = try exchange.uploadProject(name: name, archiveData: archive)
-        return "Uploaded to \(target.path). Guests see it at "
-               + ProjectExchangeService.guestPath(for: "Uploads/\(target.lastPathComponent)")
     }
 
     private func runAttachProject(_ arguments: [String: JSONValue]) async throws -> String {
@@ -713,16 +704,6 @@ final class MCPService {
         return value
     }
 
-    private func base64Argument(_ value: JSONValue?) throws -> Data {
-        guard let base64 = value?.stringValue else {
-            throw LibraryError.io("Missing required argument: archive_base64")
-        }
-        guard let data = Data(base64Encoded: base64), !data.isEmpty else {
-            throw LibraryError.io("archive_base64 is not valid base64.")
-        }
-        return data
-    }
-
     private func uuidArgument(_ value: JSONValue?) throws -> UUID {
         guard let string = value?.stringValue, let uuid = UUID(uuidString: string) else {
             throw LibraryError.io("state_id must be a valid UUID (see list_states).")
@@ -742,7 +723,7 @@ enum MCPTool {
     /// MainActor default isolation.
     static var all: [MCPTool] {
         [.listImages, .listStates, .startVM, .stopVM,
-         .uploadProject, .attachProject, .detachProject, .listProjects,
+         .attachProject, .detachProject, .listProjects,
          .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus,
          .debugRecoveryBoot, .uiElements, .uiPress, .uiType]
     }
@@ -751,7 +732,6 @@ enum MCPTool {
     case listStates
     case startVM
     case stopVM
-    case uploadProject
     case attachProject
     case detachProject
     case listProjects
@@ -772,7 +752,6 @@ enum MCPTool {
         case .listStates: return "list_states"
         case .startVM: return "start_vm"
         case .stopVM: return "stop_vm"
-        case .uploadProject: return "upload_project"
         case .attachProject: return "attach_project"
         case .detachProject: return "detach_project"
         case .listProjects: return "list_projects"
@@ -803,10 +782,8 @@ enum MCPTool {
                    + "fallback when it does not finish. Guests without SSH access get a plain "
                    + "stop request, which may prompt for confirmation inside the guest. Set "
                    + "save=true to save the machine state first."
-        case .uploadProject:
-            return "Upload the exact state of a project as a base64-encoded tar (optionally gzipped) archive; it is materialized into the shared Exchange directory visible to VMs."
         case .attachProject:
-            return "Attach a project to the shared directory via symlink: either a previously uploaded project (no host_path) or a host directory path (host_path), which is first cloned copy-on-write into Exchange/Uploads so the guest can follow the attachment. host_path needs a one-time sandbox grant: open the menu bar app, choose Grant Project Access…, and pick the folder or an ancestor (e.g. ~/Developer). Guests see it at /Volumes/vmex/Exchange/Projects/<name>."
+            return "Attach a project to the shared directory via symlink: a host directory path (host_path) is first cloned copy-on-write into Exchange/Uploads so the guest can follow the attachment, or a project already in Exchange/Uploads (e.g. from an earlier attachment) is attached directly. host_path needs a one-time sandbox grant: open the menu bar app, choose Grant Project Access…, and pick the folder or an ancestor (e.g. ~/Developer). Guests see it at /Volumes/vmex/Exchange/Projects/<name>."
         case .detachProject:
             return "Remove a project attachment from the shared directory."
         case .listProjects:
@@ -849,10 +826,6 @@ enum MCPTool {
             properties["state_id"] = .object(["type": .string("string")])
             properties["save"] = .object(["type": .string("boolean")])
             required = [.string("state_id")]
-        case .uploadProject:
-            properties["name"] = .object(["type": .string("string")])
-            properties["archive_base64"] = .object(["type": .string("string")])
-            required = [.string("name"), .string("archive_base64")]
         case .attachProject:
             properties["name"] = .object(["type": .string("string")])
             properties["host_path"] = .object(["type": .string("string")])

@@ -100,8 +100,10 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
     }
 
     func testAttachUploadedProjectUsesRelativeSymlink() async throws {
-        _ = try exchange.uploadProject(name: "demo",
-                                       archiveData: try makeArchive(files: ["demo.swift"]))
+        let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
+        try FileManager.default.createDirectory(at: upload, withIntermediateDirectories: true)
+        try "x".write(to: upload.appendingPathComponent("demo.swift"), atomically: true,
+                      encoding: .utf8)
         _ = try await exchange.attachProject(name: "demo")
 
         let link = exchange.projectsURL.appendingPathComponent("demo", isDirectory: true)
@@ -114,9 +116,10 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
 
     func testAttachHostPathInsideUploadsDoesNotCloneIntoItself() async throws {
         try grantBaseDirectory()
-        _ = try exchange.uploadProject(name: "demo",
-                                       archiveData: try makeArchive(files: ["demo.swift"]))
         let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
+        try FileManager.default.createDirectory(at: upload, withIntermediateDirectories: true)
+        try "x".write(to: upload.appendingPathComponent("demo.swift"), atomically: true,
+                      encoding: .utf8)
         _ = try await exchange.attachProject(name: "demo", hostPath: upload.path)
 
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: upload.path),
@@ -208,42 +211,5 @@ final class ProjectExchangeServiceTests: LibraryStoreTestCase {
 
     func testDetachUnknownNameThrows() {
         XCTAssertThrowsError(try exchange.detachProject(name: "unknown"))
-    }
-
-    func testUploadProjectMaterializesArchiveAndReplacesPrevious() throws {
-        _ = try exchange.uploadProject(name: "demo",
-                                       archiveData: try makeArchive(files: ["a.swift"]))
-        _ = try exchange.uploadProject(name: "demo",
-                                       archiveData: try makeArchive(files: ["b.swift"]))
-
-        let upload = exchange.uploadsURL.appendingPathComponent("demo", isDirectory: true)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: upload.path),
-                       ["b.swift"])
-        XCTAssertEqual(exchange.listUploads(), ["demo"])
-    }
-
-    private func makeArchive(files: [String]) throws -> Data {
-        let source = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vmcp-tar-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
-        for file in files {
-            try "x".write(to: source.appendingPathComponent(file), atomically: true, encoding: .utf8)
-        }
-        let archive = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vmcp-tar-\(UUID().uuidString).tar")
-        defer {
-            try? FileManager.default.removeItem(at: source)
-            try? FileManager.default.removeItem(at: archive)
-        }
-
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        process.arguments = ["-cf", archive.path, "-C", source.path, "."]
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            throw LibraryError.io("test tar failed with status \(process.terminationStatus)")
-        }
-        return try Data(contentsOf: archive)
     }
 }

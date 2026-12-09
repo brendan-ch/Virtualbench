@@ -50,11 +50,10 @@ DONE WHEN:
 - [x] `initialize`, `tools/list`, `tools/call` verified over HTTP end to end
   (initialize → 200 + `Mcp-Session-Id`, notifications → 202, unknown method →
   -32601; endpoint `http://127.0.0.1:7717/mcp`).
-- [x] `upload_project` accepts a base64 tar.gz archive and materializes it
-  under `Exchange/Uploads` (verified with a real archive over the wire).
-- [x] `attach_project` / `detach_project` attach an uploaded project via a
-  relative symlink, or a host directory cloned copy-on-write into
-  `Exchange/Uploads` first (verified over the wire; guest sees
+- [x] `attach_project` / `detach_project` attach a project via a relative
+  symlink: a host directory cloned copy-on-write into `Exchange/Uploads`
+  first, or a project already materialized under `Exchange/Uploads`
+  (verified over the wire; guest sees
   `/Volumes/vmex/Exchange/Projects/<name>`). Correction: the original "host
   worktree via symlink, no copies" claim was wrong — host-absolute symlink
   targets never resolve inside the guest, because the guest resolves virtiofs
