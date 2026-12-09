@@ -14,6 +14,7 @@
     { "kind": "folder", "path": "VirtualizationMCP", "target-membership": [ "VirtualizationMCP", "VirtualizationMCPTests" ] },
     { "kind": "folder", "path": "VirtualizationMCPTests", "target-membership": [ "VirtualizationMCPTests" ] },
     { "kind": "folder", "path": "VMCPAskpass", "target-membership": [ "VMCPAskpass" ] },
+    { "kind": "folder", "path": "VMCPAXHelper", "target-membership": [ "VMCPAXHelper" ] },
     {
       "kind": "group",
       "name": "Products",
@@ -21,6 +22,7 @@
         { "path": "<PRODUCTS>/VirtualizationMCP.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/VirtualizationMCPTests.xctest", "id": "000000000000000000000121", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/VMCPAskpass", "id": "20EF191B30C378A100959139", "type": "compiled.mach-o.executable", "index": false, "target-membership": [ { "build-phase": "VirtualizationMCP/copy/Embed Helper Tools", "code-sign-on-copy": true } ] },
+        { "path": "<PRODUCTS>/VMCPAXHelper", "id": "20EF191B30C378A100959140", "type": "compiled.mach-o.executable", "index": false, "target-membership": [ { "build-phase": "VirtualizationMCP/copy/Embed Helper Tools", "code-sign-on-copy": true } ] },
       ],
     },
   ],
@@ -32,6 +34,7 @@
       "product-type": "application",
       "dependencies": [
         "VMCPAskpass",
+        "VMCPAXHelper",
       ],
       "build-phases": [
         "compile-sources",
@@ -141,6 +144,25 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
+      },
+    }, {
+      "name": "VMCPAXHelper",
+      "id": "20EF191A30C378A100959140",
+      "product": "Products/VMCPAXHelper",
+      "product-type": "tool",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+      ],
+      "build-settings": {
+        "CODE_SIGN_INJECT_BASE_ENTITLEMENTS": "NO",
+        "CODE_SIGN_STYLE": "Automatic",
+        "DEVELOPMENT_TEAM": "4A9XHUS87Q",
+        "OTHER_CODE_SIGN_FLAGS": "$(inherited) -i com.brendanchen.VirtualizationMCP.VMCPAXHelper",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.brendanchen.VirtualizationMCP.VMCPAXHelper",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "macosx",
+        "SKIP_INSTALL": "YES",
       },
     },
   ],

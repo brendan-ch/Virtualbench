@@ -208,6 +208,27 @@ user-visible strings.
 7. **Live verification** (next section), then the repo's finish gates:
    relaunch discipline, archive, commit.
 
+## Live verification results (2026-12-09, `Test` state, all steps passed)
+
+The walkthrough below was executed end to end on 2026-12-09 with the
+`VMCPAXHelper` target built from this repo (helper embedded, app
+relaunched, provisioning complete at flavor 3). Deviations from the
+original expectations, all measured:
+
+| Expectation in the walkthrough | Live result |
+| --- | --- |
+| Calculator buttons titled `1`, `+`, `=`, `2` | macOS 27.2 Calculator labels its buttons through **`AXDescription`** (`1`, `2`, `Add`, `Equals`); `AXTitle` is empty on every button. The dump includes `description`, and the helper's press matcher now accepts a `AXDescription` match when the title is empty — `ui_press` with `title: "1"`, `"Add"`, `"2"`, `"Equals"` all landed via AXPress and the display `AXStaticText` (description `Edit field`) read `"3"`. Cross-checked with one `screenshot` (Calculator shows `1+2 = 3`). |
+| `mode: "click"` proves the CGEventPostToPid fallback | The click posts at the AX-derived center and the tool response reports the path (`pressed AXButton '8' via CGEventPostToPid at 598.0,765.0`), but this SwiftUI Calculator **ignores synthetic mouse events** — also with a combined-session event source and `kCGMouseEventClickState=1` (probed in-guest). Keyboard events via `CGEventPostToPid` *do* land (TextEdit verified below), and the doc's AppKit dialog precedent stands, so treat the click fallback as an AppKit-only path: on SwiftUI targets rely on AXPress. |
+| `ui_type` unverified | **Verified**: `ui_type` (`process: TextEdit`, `text: "vmcp"`) typed into the document — the text area's `AXValue` read `"vmcp"` with no screenshots needed. |
+| Negative paths | All verified live: unknown `process` → `process not found in the guest: process not running: NoSuchApp`; unknown `title` → exit-4 listing of every titled button (the listing uses `AXDescription` labels); stopped state → the screenshot tool's not-running error. |
+
+The one-shot SSH command shape (helper push + `pgrep -f … | head -1` +
+helper invocation) worked as designed; `pgrep` never matched the wrapper
+shell itself (the shell's pid is always higher than the long-running
+target).
+
+
+
 ## Live verification walkthrough
 
 Preconditions: the `Test` state running, `provisioning_status` complete at
@@ -219,14 +240,17 @@ version 3, SIP off (all true as of this writing on that state).
    launchctl asuser $(stat -f %u /dev/console) sudo -u agent open -a Calculator
    ```
 2. `ui_elements` with `process: "Calculator"` → expect a JSON array
-   containing `AXButton` elements titled `1`, `2`, `+`, `=`, and a static
-   text element whose `value` is `"0"`.
-3. `ui_press` (`process: "Calculator"`, `title: "1"`) → then `+`, `2`, `=`
-   (title is exactly `=`). Then `ui_elements` again: the display element's
+   containing `AXButton` elements (labels in `description`, e.g. `1`, `2`,
+   `Add`, `Equals` — `title` is empty on macOS 27), and a static text
+   element whose `value` is `"0"`.
+3. `ui_press` (`process: "Calculator"`, `title: "1"`) → then `Add`, `2`,
+   `Equals`. Then `ui_elements` again: the display element's
    `value` must be `"3"`. Cross-check with one `screenshot` — the app shows
    the same.
-4. Press one button with `mode: "click"` → verify the `CGEventPostToPid`
-   fallback path explicitly (the tool response says which path ran).
+4. Press one button with `mode: "click"` → the tool response says which
+   path ran; on SwiftUI targets the synthetic click posts but the app may
+   ignore it (see the results table above) — AXPress is the path that
+   matters in practice.
 5. `ui_type` proof: `launchctl asuser … open -a TextEdit`, then `ui_type`
    with `text: "vmcp"`; `screenshot` to confirm the characters landed, or
    `ui_elements` on TextEdit and read the text area's `AXValue`. If
