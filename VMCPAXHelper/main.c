@@ -288,21 +288,28 @@ static int hasPressAction(AXUIElementRef el) {
 
 static void findVisit(AXUIElementRef el, int depth, void *rawContext) {
     FindContext *ctx = rawContext;
-    CFTypeRef role = NULL, title = NULL;
-    char roleBuf[128] = "", titleBuf[256] = "";
+    CFTypeRef role = NULL, title = NULL, description = NULL;
+    char roleBuf[128] = "", titleBuf[256] = "", descBuf[256] = "";
     AXUIElementCopyAttributeValue(el, kAXRoleAttribute, &role);
     AXUIElementCopyAttributeValue(el, kAXTitleAttribute, &title);
+    AXUIElementCopyAttributeValue(el, kAXDescriptionAttribute, &description);
     cfstr(role, roleBuf, sizeof roleBuf);
     cfstr(title, titleBuf, sizeof titleBuf);
+    cfstr(description, descBuf, sizeof descBuf);
     if (titleBuf[0] || hasPressAction(el)) {
         if (ctx->listing->len > 0) bufAppend(ctx->listing, ", ");
-        bufPrintf(ctx->listing, "%s '%s'", roleBuf, titleBuf);
+        bufPrintf(ctx->listing, "%s '%s'", roleBuf, titleBuf[0] ? titleBuf : descBuf);
     }
-    if (!ctx->match && strcmp(roleBuf, ctx->role) == 0 && strcmp(titleBuf, ctx->title) == 0) {
+    // macOS 27 Calculator (and other modern apps) label buttons through
+    // AXDescription with an empty AXTitle — accept that as the title.
+    if (!ctx->match && strcmp(roleBuf, ctx->role) == 0 &&
+        (strcmp(titleBuf, ctx->title) == 0 ||
+         (titleBuf[0] == 0 && descBuf[0] && strcmp(descBuf, ctx->title) == 0))) {
         ctx->match = (AXUIElementRef)CFRetain(el);
     }
     if (role) CFRelease(role);
     if (title) CFRelease(title);
+    if (description) CFRelease(description);
     (void)depth;
 }
 
