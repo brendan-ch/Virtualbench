@@ -38,4 +38,18 @@ final class GuestProvisioningLogicTests: XCTestCase {
         XCTAssertEqual(record.failed["screen-sharing"], String(reason.prefix(300)))
         XCTAssertTrue(record.completed.isEmpty)
     }
+
+    /// A step whose check and command both fail must not stay recorded as
+    /// completed (measured live: a once-masked tcc-capture "completion"
+    /// suppressed every later failure entry, so the record never healed).
+    func testFailingRevokesAStaleCompletion() {
+        var record = GuestProvisioningService.completing(nil, stepID: "tcc-capture")
+        record.completed.append("ssh-key")
+        record = GuestProvisioningService.failing(record, stepID: "tcc-capture",
+                                                  reason: "attempt to write a readonly database")
+        XCTAssertFalse(record.completed.contains("tcc-capture"))
+        XCTAssertTrue(record.completed.contains("ssh-key"))
+        XCTAssertEqual(record.failed["tcc-capture"],
+                       "attempt to write a readonly database")
+    }
 }

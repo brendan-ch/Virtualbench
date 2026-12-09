@@ -72,6 +72,10 @@ final class GuestProvisioningService {
                         reason: String) -> ProvisioningEntity {
         var record = record ?? ProvisioningEntity()
         record.version = GuestProvisioningSteps.flavorVersion
+        // A step whose check and command both fail is not completed, even if
+        // an earlier run recorded it so; revoke the stale mark so the
+        // record can self-heal instead of masking the failure.
+        record.completed.removeAll { $0 == stepID }
         record.failed[stepID] = String(reason.prefix(300))
         return record
     }
@@ -174,15 +178,13 @@ final class GuestProvisioningService {
                 try? await Task.sleep(nanoseconds: UInt64(Self.stepRetryDelay) * 1_000_000_000)
             }
             if Task.isCancelled { return }
-            if !record.completed.contains(step.id) {
-                record = Self.failing(record, stepID: step.id, reason: lastReason)
-                persist(record, for: stateID)
-                EventLogService.shared.log(
-                    "Guest Provisioning",
-                    "\(state.name): step '\(step.id)' failed after \(Self.stepAttempts) attempts — "
-                        + "\(step.failureHint) (\(String(lastReason.prefix(200))))",
-                    level: .error, stateID: stateID)
-            }
+            record = Self.failing(record, stepID: step.id, reason: lastReason)
+            persist(record, for: stateID)
+            EventLogService.shared.log(
+                "Guest Provisioning",
+                "\(state.name): step '\(step.id)' failed after \(Self.stepAttempts) attempts — "
+                    + "\(step.failureHint) (\(String(lastReason.prefix(200))))",
+                level: .error, stateID: stateID)
         }
         EventLogService.shared.log(
             "Guest Provisioning",
