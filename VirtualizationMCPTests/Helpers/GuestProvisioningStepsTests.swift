@@ -62,7 +62,32 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertTrue(step.command.contains("'UNUSED', CAST(strftime('%s','now') AS INTEGER))"))
         XCTAssertTrue(step.command.contains("/usr/bin/pgrep -x tccd"))
         XCTAssertTrue(step.command.contains("[ -z \"$pids\" ] || kill $pids"))
-        XCTAssertTrue(step.command.contains(" && "))
+    }
+
+    /// A fresh account has no per-user TCC.db, so those inserts are
+    /// conditional; the system rows are not.
+    func testTCCCaptureGuardsUserDBInsertsWithItsExistence() {
+        let step = GuestProvisioningSteps.tccCapture(guestUsername: "agent")
+        let userDB = "/Users/agent/Library/Application Support/com.apple.TCC/TCC.db"
+        XCTAssertTrue(step.command.contains(" && { if [ -f \"\(userDB)\" ]; then "))
+        XCTAssertTrue(step.command.contains("; fi; }"))
+    }
+
+    /// Every insert must sit inside the `&&` chain with grouped compound
+    /// tails, so an insert failure propagates instead of being masked by a
+    /// trailing `;` segment's success (measured live against a SIP-on guest:
+    /// the step once reported success while every insert had failed).
+    func testTCCCaptureCommandFailurePropagatesThroughTheChain() {
+        let step = GuestProvisioningSteps.tccCapture(guestUsername: "agent")
+        XCTAssertTrue(step.command.contains("INTEGER))\" && { if [ -f "),
+                      "the last system insert must chain into the user-db guard group")
+        XCTAssertTrue(step.command.contains("; fi; } && { pids=\"$(/usr/bin/pgrep -x tccd)\""),
+                      "the user-db group must chain into the tccd restart group")
+        XCTAssertTrue(step.command.hasSuffix("[ -z \"$pids\" ] || kill $pids; }"))
+        XCTAssertFalse(step.command.contains("\" ; /usr/bin/sqlite3"),
+                       "no insert may be severed from the chain by a semicolon")
+        XCTAssertEqual(step.command.components(separatedBy: "/usr/bin/sqlite3 \"").count - 1, 10,
+                      "4 system inserts plus 6 user-db inserts")
     }
 
     func testTCCCaptureCheckCountsScreenRecordingRowsElevated() {

@@ -480,16 +480,13 @@ final class MCPService {
         guard vmManager.runState(for: stateID).isActive else {
             throw LibraryError.stateBusy(stateID, reason: "the VM is not running; call start_vm first")
         }
+        let keys = try sshKeys.ensureKeyMaterial(password: nil)
         let host: String
         if let override = arguments["host"]?.stringValue, !override.isEmpty {
             host = override
-        } else if let leased = try? GuestSSH.leaseIPAddress(for: state) {
-            host = leased
         } else {
-            throw LibraryError.io("No DHCP lease found for this state's MAC yet; "
-                + "wait for the guest to finish booting, or pass host=<IP>.")
+            host = try await GuestSSH.resolveGuestAddress(for: state, keys: keys)
         }
-        let keys = try sshKeys.ensureKeyMaterial(password: nil)
         let timeout = arguments["timeout_seconds"]?.intValue ?? GuestSSH.defaultTimeoutSeconds
         let relativePath = "Screenshots/\(stateID.uuidString).png"
         let result = try await GuestSSH.runCommand(

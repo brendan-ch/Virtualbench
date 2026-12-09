@@ -118,7 +118,12 @@ enum GuestProvisioningSteps {
             "/usr/bin/sqlite3 \"\(db)\" \"\(sql)\""
         }
         let system = captureAndInput.map { run(systemDB, $0) }
-        let user = (captureAndInput + appleEvents).map { run(userDB, $0) }
+        let userInserts = (captureAndInput + appleEvents).map { run(userDB, $0) }
+            .joined(separator: " && ")
+        // A fresh account has no per-user TCC.db until tccd creates one, so
+        // the user-db rows are conditional; the system rows are not. The
+        // `if` yields 0 when the db is absent, keeping the chain honest.
+        let userPart = "{ if [ -f \"\(userDB)\" ]; then \(userInserts); fi; }"
         let restartTCCd = "pids=\"$(/usr/bin/pgrep -x tccd)\"; "
             + "[ -z \"$pids\" ] || kill $pids"
         let checkSQL = "SELECT count(*) FROM access WHERE "
@@ -127,7 +132,8 @@ enum GuestProvisioningSteps {
         return GuestProvisioningStep(
             id: "tcc-capture",
             requiresElevation: true,
-            command: (system + user).joined(separator: " && ") + " && " + restartTCCd,
+            command: (system + [userPart]).joined(separator: " && ")
+                + " && { " + restartTCCd + "; }",
             check: "/usr/bin/sqlite3 \"\(systemDB)\" \"\(checkSQL)\" "
                 + "| /usr/bin/grep -qv \"^0$\"",
             failureHint: hint(for: "tcc-capture"))
