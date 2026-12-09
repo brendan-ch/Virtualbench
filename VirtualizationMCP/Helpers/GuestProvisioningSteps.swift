@@ -20,10 +20,10 @@ struct GuestProvisioningStep: Equatable {
 /// session hygiene that keeps the auto-logged-in console from ever
 /// locking.
 enum GuestProvisioningSteps {
-    static let flavorVersion = 2
+    static let flavorVersion = 3
 
-    static let allIDs = ["ssh-key", "sudo-drop-in", "tcc-capture", "screen-sharing",
-                         "session-hygiene"]
+    static let allIDs = ["ssh-key", "sudo-drop-in", "tcc-capture", "tcc-automation",
+                         "screen-sharing", "session-hygiene"]
 
     /// Human-readable guidance appended to a failed step's status entry.
     static func hint(for stepID: String) -> String {
@@ -37,6 +37,11 @@ enum GuestProvisioningSteps {
                 + "SIP must be disabled in this state — boot into Recovery with "
                 + "debug_recovery_boot, run csrutil disable in the recovery Terminal "
                 + "with the managed credentials, and reboot the guest"
+        case "tcc-automation":
+            return "the Apple Events and Accessibility grants for SSH UI scripting "
+                + "could not be baked; SIP must be disabled in this state — boot into "
+                + "Recovery with debug_recovery_boot, run csrutil disable in the "
+                + "recovery Terminal with the managed credentials, and reboot the guest"
         case "screen-sharing":
             return "the guest's Screen Sharing could not be enabled for remote viewing"
         case "session-hygiene":
@@ -51,6 +56,7 @@ enum GuestProvisioningSteps {
         [sshKey(publicKey: publicKey),
          sudoDropIn(guestUsername: guestUsername),
          tccCapture(guestUsername: guestUsername),
+         tccAutomation(guestUsername: guestUsername),
          screenSharing(guestUsername: guestUsername),
          sessionHygiene(guestUsername: guestUsername)]
     }
@@ -155,6 +161,107 @@ enum GuestProvisioningSteps {
             + "CAST(strftime('%s','now') AS INTEGER), NULL, NULL, 'UNUSED', "
             + "CAST(strftime('%s','now') AS INTEGER))"
     }
+
+    /// Bakes the grants an SSH session needs to drive the guest's UI with
+    /// AppleScript: Apple Events → System Events (per-user TCC.db) plus
+    /// Accessibility (system TCC.db) for the identities macOS attributes
+    /// sshd-launched processes to. A fresh account has no per-user TCC.db
+    /// — the same gap that once swallowed the tcc-capture user rows — so
+    /// this step creates that db first, running as the guest account so
+    /// tccd owns it. `tccutil reset` must not be used for this: measured
+    /// live, it wipes the system-db ScreenCapture rows tcc-capture baked.
+    /// Like tcc-capture it needs SIP off, and its schema matches the
+    /// macOS 26+ tables verbatim.
+    static func tccAutomation(guestUsername: String) -> GuestProvisioningStep {
+        let systemDB = "/Library/Application Support/com.apple.TCC/TCC.db"
+        let userDir = "/Users/\(guestUsername)/Library/Application Support/com.apple.TCC"
+        let userDB = "\(userDir)/TCC.db"
+        let identities: [(client: String, clientType: Int)] = [
+            ("com.apple.sshd-session", 0),
+            ("/usr/libexec/sshd-keygen-wrapper", 1),
+        ]
+        let appleEvents = identities.map {
+            tccInsertSQL(service: "kTCCServiceAppleEvents",
+                         client: $0.client, clientType: $0.clientType,
+                         indirectObjectIdentifier: "com.apple.systemevents")
+        }
+        let accessibility = identities.map {
+            tccInsertSQL(service: "kTCCServiceAccessibility",
+                         client: $0.client, clientType: $0.clientType)
+        }
+        let userSQL = userDBSchema + "; " + appleEvents.joined(separator: "; ")
+        let userPart = "sudo -u \(guestUsername) mkdir -p \"\(userDir)\" && "
+            + "sudo -u \(guestUsername) /usr/bin/sqlite3 \"\(userDB)\" \"\(userSQL)\""
+        let systemPart = accessibility
+            .map { "/usr/bin/sqlite3 \"\(systemDB)\" \"\($0)\"" }
+            .joined(separator: " && ")
+        let restartTCCd = "pids=\"$(/usr/bin/pgrep -x tccd)\"; "
+            + "[ -z \"$pids\" ] || kill $pids"
+        let checkSystem = "SELECT count(*) FROM access WHERE "
+            + "service='kTCCServiceAccessibility' AND client IN "
+            + "('com.apple.sshd-session','/usr/libexec/sshd-keygen-wrapper')"
+        let checkUser = "SELECT count(*) FROM access WHERE "
+            + "service='kTCCServiceAppleEvents' "
+            + "AND indirect_object_identifier='com.apple.systemevents'"
+        return GuestProvisioningStep(
+            id: "tcc-automation",
+            requiresElevation: true,
+            command: userPart + " && " + systemPart + " && { " + restartTCCd + "; }",
+            check: "/usr/bin/sqlite3 \"\(systemDB)\" \"\(checkSystem)\" "
+                + "| /usr/bin/grep -qv \"^0$\" && "
+                + "sudo -u \(guestUsername) /usr/bin/sqlite3 \"\(userDB)\" \"\(checkUser)\" "
+                + "| /usr/bin/grep -qv \"^0$\"",
+            failureHint: hint(for: "tcc-automation"))
+    }
+
+    /// The macOS 26+ per-user TCC schema, `IF NOT EXISTS` so the step is
+    /// idempotent; captured verbatim from a live guest because tccd rejects
+    /// a db missing the tables it expects.
+    static let userDBSchema = "CREATE TABLE IF NOT EXISTS admin "
+        + "(key TEXT PRIMARY KEY NOT NULL, value INTEGER NOT NULL); "
+        + "CREATE TABLE IF NOT EXISTS policies (id INTEGER NOT NULL PRIMARY KEY, "
+        + "bundle_id TEXT NOT NULL, uuid TEXT NOT NULL, display TEXT NOT NULL, "
+        + "UNIQUE (bundle_id, uuid)); "
+        + "CREATE TABLE IF NOT EXISTS active_policy (client TEXT NOT NULL, "
+        + "client_type INTEGER NOT NULL, policy_id INTEGER NOT NULL, "
+        + "PRIMARY KEY (client, client_type), "
+        + "FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE ON UPDATE CASCADE); "
+        + "CREATE TABLE IF NOT EXISTS access (service TEXT NOT NULL, "
+        + "client TEXT NOT NULL, client_type INTEGER NOT NULL, "
+        + "auth_value INTEGER NOT NULL, auth_reason INTEGER NOT NULL, "
+        + "auth_version INTEGER NOT NULL, csreq BLOB, policy_id INTEGER, "
+        + "indirect_object_identifier_type INTEGER, "
+        + "indirect_object_identifier TEXT NOT NULL DEFAULT 'UNUSED', "
+        + "indirect_object_code_identity BLOB, flags INTEGER, "
+        + "last_modified INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER)), "
+        + "pid INTEGER, pid_version INTEGER, "
+        + "boot_uuid TEXT NOT NULL DEFAULT 'UNUSED', "
+        + "last_reminded INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER)), "
+        + "one_time_reprompt_eligible INTEGER, "
+        + "reminder_count INTEGER NOT NULL DEFAULT 0, "
+        + "PRIMARY KEY (service, client, client_type, indirect_object_identifier), "
+        + "FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE ON UPDATE CASCADE); "
+        + "CREATE TABLE IF NOT EXISTS access_overrides (service TEXT NOT NULL PRIMARY KEY); "
+        + "CREATE TABLE IF NOT EXISTS expired (service TEXT NOT NULL, "
+        + "client TEXT NOT NULL, client_type INTEGER NOT NULL, csreq BLOB, "
+        + "last_modified INTEGER NOT NULL, "
+        + "expired_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER)), "
+        + "PRIMARY KEY (service, client, client_type)); "
+        + "CREATE TABLE IF NOT EXISTS integrity_flag "
+        + "(key TEXT PRIMARY KEY NOT NULL, value INTEGER NOT NULL); "
+        + "CREATE TABLE IF NOT EXISTS managed_overrides (service TEXT NOT NULL, "
+        + "client TEXT NOT NULL, client_type INTEGER NOT NULL, "
+        + "auth_value INTEGER NOT NULL DEFAULT 1, auth_reason INTEGER NOT NULL, "
+        + "auth_version INTEGER NOT NULL, csreq BLOB, policy_id INTEGER, "
+        + "indirect_object_identifier_type INTEGER, "
+        + "indirect_object_identifier TEXT NOT NULL DEFAULT 'UNUSED', "
+        + "indirect_object_code_identity BLOB, "
+        + "flags INTEGER NOT NULL DEFAULT 0, "
+        + "last_modified INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER)), "
+        + "one_time_reprompt_eligible INTEGER, admin_auth_value INTEGER NOT NULL, "
+        + "PRIMARY KEY (service, client, client_type, indirect_object_identifier), "
+        + "FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE ON UPDATE CASCADE); "
+        + "CREATE INDEX IF NOT EXISTS active_policy_id ON active_policy(policy_id)"
 
     /// Turns on the guest's own Screen Sharing for the managed account only
     /// (ARD_AllLocalUsers=0, legacy VNC off), the mode Apple's Screen

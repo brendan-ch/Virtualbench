@@ -16,11 +16,12 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertEqual(GuestProvisioningSteps.allIDs.last, "session-hygiene")
         XCTAssertEqual(GuestProvisioningSteps.allIDs[1], "sudo-drop-in")
         XCTAssertEqual(GuestProvisioningSteps.allIDs[2], "tcc-capture")
-        XCTAssertEqual(GuestProvisioningSteps.allIDs[3], "screen-sharing")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[3], "tcc-automation")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[4], "screen-sharing")
     }
 
     func testFlavorVersionBumpedSoProvisionedStatesRerun() {
-        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 2)
+        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 3)
     }
 
     func testSSHKeyStepRunsUnprivilegedAndIsIdempotent() {
@@ -96,6 +97,60 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertTrue(step.check.contains("service='kTCCServiceScreenCapture'"))
         XCTAssertTrue(step.check.contains("client IN ('com.apple.sshd-session',"
                                            + "'/usr/libexec/sshd-keygen-wrapper')"))
+        XCTAssertTrue(step.check.contains("grep -qv \"^0$\""))
+        XCTAssertTrue(step.failureHint.contains("csrutil disable"))
+        XCTAssertTrue(step.failureHint.contains("debug_recovery_boot"))
+    }
+
+    /// The user TCC.db does not exist on a fresh account, so the automation
+    /// step must create it (as the guest account, so tccd owns the file)
+    /// before its inserts; the conditional inserts in tcc-capture measured
+    /// live as silently skipped against the missing db.
+    func testTCCAutomationCreatesTheUserDBeforeInsertingAppleEvents() {
+        let step = GuestProvisioningSteps.tccAutomation(guestUsername: "agent")
+        XCTAssertTrue(step.requiresElevation)
+        let userDir = "/Users/agent/Library/Application Support/com.apple.TCC"
+        XCTAssertTrue(step.command.contains(
+            "sudo -u agent mkdir -p \"\(userDir)\""))
+        XCTAssertTrue(step.command.contains(
+            "sudo -u agent /usr/bin/sqlite3 \"\(userDir)/TCC.db\""))
+        XCTAssertTrue(step.command.contains("CREATE TABLE IF NOT EXISTS access ("))
+        XCTAssertTrue(step.command.contains("CREATE INDEX IF NOT EXISTS active_policy_id"))
+        XCTAssertTrue(step.command.contains(
+            "ON active_policy(policy_id); INSERT OR REPLACE INTO access ("),
+                      "the schema's last statement must be semicolon-terminated before the "
+                          + "inserts join it (measured live: sqlite3 rejects the run-on statement)")
+    }
+
+    func testTCCAutomationBakesAppleEventsAndAccessibilityForSSHIdentities() {
+        let step = GuestProvisioningSteps.tccAutomation(guestUsername: "agent")
+        let systemDB = "/Library/Application Support/com.apple.TCC/TCC.db"
+        for client in ["com.apple.sshd-session", "/usr/libexec/sshd-keygen-wrapper"] {
+            XCTAssertTrue(step.command.contains(
+                "'kTCCServiceAppleEvents', '\(client)'"))
+            XCTAssertTrue(step.command.contains(
+                "'kTCCServiceAccessibility', '\(client)'"))
+        }
+        XCTAssertTrue(step.command.contains("'com.apple.systemevents'"))
+        XCTAssertTrue(step.command.contains("/usr/bin/sqlite3 \"\(systemDB)\""))
+        XCTAssertFalse(step.command.contains("tccutil"),
+                      "tccutil reset wipes the system-db rows tcc-capture baked")
+    }
+
+    func testTCCAutomationCommandFailurePropagatesThroughTheChain() {
+        let step = GuestProvisioningSteps.tccAutomation(guestUsername: "agent")
+        XCTAssertTrue(step.command.hasSuffix("[ -z \"$pids\" ] || kill $pids; }"))
+        XCTAssertEqual(step.command.components(separatedBy: "/usr/bin/sqlite3 \"").count - 1,
+                      3, "1 user-db schema+insert invocation plus 2 system-db inserts")
+    }
+
+    func testTCCAutomationCheckCountsBothDatabases() {
+        let step = GuestProvisioningSteps.tccAutomation(guestUsername: "agent")
+        XCTAssertTrue(step.check.contains("service='kTCCServiceAccessibility'"))
+        XCTAssertTrue(step.check.contains(
+            "service='kTCCServiceAppleEvents'"))
+        XCTAssertTrue(step.check.contains(
+            "indirect_object_identifier='com.apple.systemevents'"))
         XCTAssertTrue(step.check.contains("grep -qv \"^0$\""))
         XCTAssertTrue(step.failureHint.contains("csrutil disable"))
         XCTAssertTrue(step.failureHint.contains("debug_recovery_boot"))
