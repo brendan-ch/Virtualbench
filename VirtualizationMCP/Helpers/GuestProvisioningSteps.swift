@@ -278,15 +278,19 @@ enum GuestProvisioningSteps {
     /// Mode, which XCTest then flips on by itself. TCC grants stay the
     /// tcc-automation step's job. The setting persists across reboots, so
     /// this is once per state. Runs under passwordless sudo like the
-    /// CI-documented `sudo automationmodetool …`; on macOS 27.3+ the tool
-    /// stopped accepting shell passwords and needs a one-time GUI
-    /// approval instead (see the hint).
+    /// CI-documented `sudo automationmodetool …`. The tool always prints
+    /// a "Enter the password for user 'root'" prompt and reads stdin —
+    /// on an SSH channel that read blocks forever, so the command points
+    /// stdin at /dev/null; measured live, the tool then proceeds and
+    /// succeeds without the password (the caller is already root). On
+    /// macOS 27.3+ the tool stopped accepting shell passwords and needs
+    /// a one-time GUI approval instead (see the hint).
     static func automationMode() -> GuestProvisioningStep {
         GuestProvisioningStep(
             id: "automation-mode",
             requiresElevation: true,
             command: "/usr/bin/automationmodetool "
-                + "enable-automationmode-without-authentication",
+                + "enable-automationmode-without-authentication < /dev/null",
             check: "/usr/bin/automationmodetool | /usr/bin/grep -q "
                 + "\"DOES NOT REQUIRE\"",
             failureHint: hint(for: "automation-mode"))

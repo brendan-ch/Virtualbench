@@ -162,7 +162,7 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertTrue(step.requiresElevation)
         XCTAssertEqual(step.command,
                        "/usr/bin/automationmodetool "
-                           + "enable-automationmode-without-authentication")
+                           + "enable-automationmode-without-authentication < /dev/null")
         XCTAssertEqual(step.check,
                        "/usr/bin/automationmodetool | /usr/bin/grep -q \"DOES NOT REQUIRE\"")
         XCTAssertTrue(step.failureHint.contains("GUI session"))
