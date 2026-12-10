@@ -51,7 +51,14 @@ XCUITest run (14/16 passed, 2 timing flakes that pass on rerun).
    password in the GUI). `spctl --add` allowlisting is no longer supported on
    macOS 27, and an ad-hoc runner is rejected (`-67062`) otherwise.
    CI golden images (Tart etc.) do the same, which is why they work.
-3. **Run the test command inside the GUI session, not over SSH.** This is the
+3. **Automation-mode auth gate**: the first XCTest run can stall on
+   "XCTest is trying to Enable UI Automation. Enter the password…".
+   Provisioning flavor 4 clears this once per state with
+   `sudo automationmodetool enable-automationmode-without-authentication`;
+   verify in-guest with bare `automationmodetool` (it must print
+   "DOES NOT REQUIRE user authentication"). On macOS 27.3+ that command
+   needs a one-time GUI approval instead of a shell password.
+4. **Run the test command inside the GUI session, not over SSH.** This is the
    critical, easy-to-miss step: launches initiated from `ssh_run` are TCC-
    attributed to `sshd`, and syspolicyd's prompt path for daemon-attributed
    launches **ignores the Gatekeeper-off toggle** — the "damaged" dialog
@@ -60,9 +67,9 @@ XCUITest run (14/16 passed, 2 timing flakes that pass on rerun).
    `launchctl kickstart gui/501/dev.bchen.uitest`, running a script that
    redirects xcodebuild output to a log file and writes the exit code to a
    sentinel file.
-4. First run shows a TCC prompt ("zsh would like to access files on a network
+5. First run shows a TCC prompt ("zsh would like to access files on a network
    volume") — approve it once in the GUI, or pre-grant in provisioning.
-5. Slow-guest caveats: the 30 s launch watchdog has little headroom on a
+6. Slow-guest caveats: the 30 s launch watchdog has little headroom on a
    4-core/4 GB guest, and sub-5-second `waitForExistence` timeouts flake
    (both flaked once, passed on rerun). Also known-but-unconfirmed here:
    Xcode 16+ on virtualized macOS can execute every XCTest twice.

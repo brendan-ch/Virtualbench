@@ -17,11 +17,12 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertEqual(GuestProvisioningSteps.allIDs[1], "sudo-drop-in")
         XCTAssertEqual(GuestProvisioningSteps.allIDs[2], "tcc-capture")
         XCTAssertEqual(GuestProvisioningSteps.allIDs[3], "tcc-automation")
-        XCTAssertEqual(GuestProvisioningSteps.allIDs[4], "screen-sharing")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[4], "automation-mode")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[5], "screen-sharing")
     }
 
     func testFlavorVersionBumpedSoProvisionedStatesRerun() {
-        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 3)
+        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 4)
     }
 
     func testSSHKeyStepRunsUnprivilegedAndIsIdempotent() {
@@ -154,6 +155,18 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertTrue(step.check.contains("grep -qv \"^0$\""))
         XCTAssertTrue(step.failureHint.contains("csrutil disable"))
         XCTAssertTrue(step.failureHint.contains("debug_recovery_boot"))
+    }
+
+    func testAutomationModeStepRunsElevatedAndProbesTheStatusOutput() {
+        let step = GuestProvisioningSteps.automationMode()
+        XCTAssertTrue(step.requiresElevation)
+        XCTAssertEqual(step.command,
+                       "/usr/bin/automationmodetool "
+                           + "enable-automationmode-without-authentication")
+        XCTAssertEqual(step.check,
+                       "/usr/bin/automationmodetool | /usr/bin/grep -q \"DOES NOT REQUIRE\"")
+        XCTAssertTrue(step.failureHint.contains("GUI session"))
+        XCTAssertTrue(step.failureHint.contains("27.3"))
     }
 
     func testScreenSharingStepGrantsPerUserAccessWithLegacyVNCOff() {

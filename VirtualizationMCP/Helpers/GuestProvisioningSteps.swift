@@ -20,10 +20,10 @@ struct GuestProvisioningStep: Equatable {
 /// session hygiene that keeps the auto-logged-in console from ever
 /// locking.
 enum GuestProvisioningSteps {
-    static let flavorVersion = 3
+    static let flavorVersion = 4
 
     static let allIDs = ["ssh-key", "sudo-drop-in", "tcc-capture", "tcc-automation",
-                         "screen-sharing", "session-hygiene"]
+                         "automation-mode", "screen-sharing", "session-hygiene"]
 
     /// Human-readable guidance appended to a failed step's status entry.
     static func hint(for stepID: String) -> String {
@@ -42,6 +42,13 @@ enum GuestProvisioningSteps {
                 + "could not be baked; SIP must be disabled in this state — boot into "
                 + "Recovery with debug_recovery_boot, run csrutil disable in the "
                 + "recovery Terminal with the managed credentials, and reboot the guest"
+        case "automation-mode":
+            return "the device could not be marked as not requiring user "
+                + "authentication to enable Automation Mode; on macOS 27.3+ "
+                + "the tool always prompts in the UI instead of accepting a "
+                + "password from the shell — approve it once from a GUI "
+                + "session (e.g. over Screen Sharing) with the managed "
+                + "credentials"
         case "screen-sharing":
             return "the guest's Screen Sharing could not be enabled for remote viewing"
         case "session-hygiene":
@@ -57,6 +64,7 @@ enum GuestProvisioningSteps {
          sudoDropIn(guestUsername: guestUsername),
          tccCapture(guestUsername: guestUsername),
          tccAutomation(guestUsername: guestUsername),
+         automationMode(),
          screenSharing(guestUsername: guestUsername),
          sessionHygiene(guestUsername: guestUsername)]
     }
@@ -262,6 +270,27 @@ enum GuestProvisioningSteps {
         + "PRIMARY KEY (service, client, client_type, indirect_object_identifier), "
         + "FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE ON UPDATE CASCADE); "
         + "CREATE INDEX IF NOT EXISTS active_policy_id ON active_policy(policy_id)"
+
+    /// Removes the Authorization Services password gate that otherwise
+    /// stalls unattended XCTest UI runs ("XCTest is trying to Enable UI
+    /// Automation. Enter the password…"): `automationmodetool` marks the
+    /// device as not requiring user authentication to enable Automation
+    /// Mode, which XCTest then flips on by itself. TCC grants stay the
+    /// tcc-automation step's job. The setting persists across reboots, so
+    /// this is once per state. Runs under passwordless sudo like the
+    /// CI-documented `sudo automationmodetool …`; on macOS 27.3+ the tool
+    /// stopped accepting shell passwords and needs a one-time GUI
+    /// approval instead (see the hint).
+    static func automationMode() -> GuestProvisioningStep {
+        GuestProvisioningStep(
+            id: "automation-mode",
+            requiresElevation: true,
+            command: "/usr/bin/automationmodetool "
+                + "enable-automationmode-without-authentication",
+            check: "/usr/bin/automationmodetool | /usr/bin/grep -q "
+                + "\"DOES NOT REQUIRE\"",
+            failureHint: hint(for: "automation-mode"))
+    }
 
     /// Turns on the guest's own Screen Sharing for the managed account only
     /// (ARD_AllLocalUsers=0, legacy VNC off), the mode Apple's Screen
