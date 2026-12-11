@@ -36,6 +36,7 @@ struct StatesSectionView: View {
                              isRunning: model.isRunning(state.id),
                              onEdit: { model.beginEdit(state) },
                              onRename: { model.beginRename(state) },
+                             onDuplicate: { model.duplicate(state) },
                              onDelete: { model.beginDelete(state) },
                              onReset: { model.beginReset(state) })
                 }
@@ -140,6 +141,14 @@ extension StatesSectionView {
             editTarget = nil
         }
 
+        func duplicate(_ state: VMStateEntity) {
+            do {
+                _ = try library.duplicateState(state.id)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+
         func beginRename(_ state: VMStateEntity) {
             renameTarget = state
             renameText = state.name
@@ -208,6 +217,7 @@ private struct StateRow: View {
     let isRunning: Bool
     let onEdit: () -> Void
     let onRename: () -> Void
+    let onDuplicate: () -> Void
     let onDelete: () -> Void
     let onReset: () -> Void
 
@@ -236,6 +246,7 @@ private struct StateRow: View {
                 .disabled(!isRunning)
                 Button("Edit…", action: onEdit)
                 Button("Rename…", action: onRename)
+                Button("Duplicate", action: onDuplicate)
                 Divider()
                 Button("Reset to Fresh…", action: onReset)
                 Button("Delete…", role: .destructive, action: onDelete)

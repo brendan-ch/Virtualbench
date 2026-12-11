@@ -565,6 +565,51 @@ final class LibraryStore: ObservableObject {
         try FileManager.default.removeItem(at: stateDirectory(stateID))
     }
 
+    /// Duplicates a stopped state as a full clone for safekeeping: the whole
+    /// per-state artifact directory (overlay with everything the guest wrote,
+    /// extra disks, auxiliary storage, machine identifier, saved machine
+    /// state) is copied under a new ID with a matching catalog record. The
+    /// session lease is not inherited. Refuses while the state's VM runs,
+    /// because copying a live overlay is not safe.
+    func duplicateState(_ stateID: UUID, name suggestedName: String? = nil) throws -> VMStateEntity {
+        guard let sourceIndex = library.states.firstIndex(where: { $0.id == stateID }) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        let source = library.states[sourceIndex]
+        guard !isStateRunning(stateID) else { throw LibraryError.stateRunning(stateID) }
+        let name: String
+        if let suggestedName {
+            name = suggestedName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { throw LibraryError.invalidName }
+        } else {
+            name = source.name + " copy"
+        }
+
+        let copy = VMStateEntity(name: name,
+                                 notes: source.notes,
+                                 imageID: source.imageID,
+                                 cpuCount: source.cpuCount,
+                                 memorySizeBytes: source.memorySizeBytes,
+                                 machineIdentifierData: source.machineIdentifierData,
+                                 extraDisks: source.extraDisks,
+                                 savedStateFileName: source.savedStateFileName,
+                                 provisioning: source.provisioning)
+        do {
+            try FileManager.default.copyItem(at: stateDirectory(source.id),
+                                             to: stateDirectory(copy.id))
+        } catch {
+            try? FileManager.default.removeItem(at: stateDirectory(copy.id))
+            throw LibraryError.io("Could not duplicate the state's artifacts: "
+                                      + "\(error.localizedDescription)")
+        }
+        library.states.append(copy)
+        EventLogService.shared.log("Library",
+                            "Duplicated state \u{201C}\(source.name)\u{201D} "
+                                + "to \u{201C}\(name)\u{201D} (\(copy.id.uuidString))",
+                            stateID: source.id)
+        return copy
+    }
+
     /// Registers a saved machine state file (written by the VM manager) in the
     /// catalog, replacing any previous save.
     func setSavedMachineState(_ stateID: UUID, fileName: String) throws {
