@@ -105,6 +105,32 @@ final class StatesSectionViewModelTests: LibraryStoreTestCase {
         XCTAssertNil(store.state(withID: state.id))
     }
 
+    func testDuplicateAddsCopyToCatalog() throws {
+        let state = try makeState()
+        let model = makeModel()
+
+        model.duplicate(state)
+
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(store.library.states.count, 2)
+        XCTAssertEqual(store.library.states.last?.name, "state copy")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: store.stateDirectory(store.library.states[1].id)
+                .appendingPathComponent("MachineIdentifier.data").path))
+    }
+
+    func testDuplicateSurfacesError() throws {
+        let state = try makeState()
+        let model = makeModel()
+        store.isStateRunning = { [stateID = state.id] id in id == stateID }
+
+        model.duplicate(state)
+
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(store.library.states.count, 1)
+        store.isStateRunning = { _ in false }
+    }
+
     func testCommitDeleteRefusedWhileRunning() throws {
         let state = try makeState()
         store.isStateRunning = { _ in true }
