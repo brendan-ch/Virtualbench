@@ -14,16 +14,19 @@ struct GuestProvisioningStep: Equatable {
 
 /// The default post-setup flavor, in dependency order: the SSH key lands
 /// first so later steps can authenticate with it, then the sudo drop-in
-/// every elevated step relies on, then the TCC bake that lets an SSH
-/// session run `screencapture` in the guest (needs SIP off in the state),
-/// the Screen Sharing enable Apple's own viewer connects through, and the
-/// session hygiene that keeps the auto-logged-in console from ever
-/// locking.
+/// every elevated step relies on, then the Exchange mount (transient — a
+/// macOS guest does not auto-mount the virtiofs share, so the probe
+/// re-evaluates the live mount state on every start), then the TCC bake
+/// that lets an SSH session run `screencapture` in the guest (needs SIP
+/// off in the state), the Screen Sharing enable Apple's own viewer
+/// connects through, and the session hygiene that keeps the
+/// auto-logged-in console from ever locking.
 enum GuestProvisioningSteps {
-    static let flavorVersion = 4
+    static let flavorVersion = 5
 
-    static let allIDs = ["ssh-key", "sudo-drop-in", "tcc-capture", "tcc-automation",
-                         "automation-mode", "screen-sharing", "session-hygiene"]
+    static let allIDs = ["ssh-key", "sudo-drop-in", "mount-exchange", "tcc-capture",
+                         "tcc-automation", "automation-mode", "screen-sharing",
+                         "session-hygiene"]
 
     /// Human-readable guidance appended to a failed step's status entry.
     static func hint(for stepID: String) -> String {
@@ -32,6 +35,11 @@ enum GuestProvisioningSteps {
             return "the managed SSH public key could not be installed for the guest account"
         case "sudo-drop-in":
             return "passwordless sudo could not be installed in the guest"
+        case "mount-exchange":
+            return "the guest could not mount the Exchange share; the virtiofs "
+                + "device must be present in the state and /Volumes/vmex must "
+                + "be mountable — re-run on the next normal start (a recovery "
+                + "boot skips provisioning)"
         case "tcc-capture":
             return "the Screen Recording grant for SSH captures could not be baked; "
                 + "SIP must be disabled in this state — boot into Recovery with "
@@ -62,6 +70,7 @@ enum GuestProvisioningSteps {
                      guestUsername: String) -> [GuestProvisioningStep] {
         [sshKey(publicKey: publicKey),
          sudoDropIn(guestUsername: guestUsername),
+         mountExchange(),
          tccCapture(guestUsername: guestUsername),
          tccAutomation(guestUsername: guestUsername),
          automationMode(),
@@ -96,6 +105,25 @@ enum GuestProvisioningSteps {
                 + "> /etc/sudoers.d/vmcp-agent; chmod 0440 /etc/sudoers.d/vmcp-agent; fi",
             check: "test -f /etc/sudoers.d/vmcp-agent",
             failureHint: hint(for: "sudo-drop-in"))
+    }
+
+    /// Mounts the Exchange share at /Volumes/vmex so the guest sees the
+    /// attached projects at /Volumes/vmex/Exchange/Projects/<name> without
+    /// a manual `mount_virtiofs`. Unlike the baked steps its effect is
+    /// transient — a macOS guest never auto-mounts the virtiofs share and
+    /// a mount does not survive a reboot — so the check probes the live
+    /// mount state and the probe pass re-evaluates it on every start; the
+    /// command short-circuits when the share is already visible. Runs
+    /// under passwordless sudo like the other elevated steps (mounting
+    /// requires root).
+    static func mountExchange() -> GuestProvisioningStep {
+        GuestProvisioningStep(
+            id: "mount-exchange",
+            requiresElevation: true,
+            command: "[ -d /Volumes/vmex/Exchange ] || "
+                + "{ mkdir -p /Volumes/vmex && /sbin/mount_virtiofs vmex /Volumes/vmex; }",
+            check: "test -d /Volumes/vmex/Exchange",
+            failureHint: hint(for: "mount-exchange"))
     }
 
     /// Bakes the TCC grants an SSH session needs to capture and drive the
