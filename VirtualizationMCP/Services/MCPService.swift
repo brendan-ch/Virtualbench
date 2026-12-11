@@ -133,6 +133,10 @@ final class MCPService {
         switch tool {
         case .listImages: return textContent(try runListImages())
         case .listStates: return textContent(try runListStates())
+        case .createState: return textContent(try runCreateState(arguments))
+        case .editState: return textContent(try runEditState(arguments))
+        case .duplicateState: return textContent(try runDuplicateState(arguments))
+        case .deleteState: return textContent(try runDeleteState(arguments))
         case .startVM: return textContent(try await runStartVM(arguments))
         case .stopVM: return textContent(try await runStopVM(arguments))
         case .attachProject: return textContent(try await runAttachProject(arguments))
@@ -186,6 +190,66 @@ final class MCPService {
             ])
         }
         return JSONValue.array(states).encodedString
+    }
+
+    private func runCreateState(_ arguments: [String: JSONValue]) throws -> String {
+        let imageID = try uuidArgument(arguments["image_id"])
+        let name = try stringArgument(arguments["name"], "name")
+        let state = try library.createState(
+            fromImage: imageID,
+            name: name,
+            cpuCount: arguments["cpu_count"]?.intValue ?? 4,
+            memorySizeBytes: Self.gibBytes(arguments["memory_gib"] ?? .number(8)))
+        return stateEntry(state).encodedString
+    }
+
+    private func runEditState(_ arguments: [String: JSONValue]) throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        if let name = arguments["name"] {
+            try library.renameState(stateID, to: name.stringValue ?? "")
+        }
+        if let notes = arguments["notes"]?.stringValue {
+            try library.updateState(stateID, notes: notes)
+        }
+        return stateEntry(library.state(withID: stateID) ?? state).encodedString
+    }
+
+    private func runDuplicateState(_ arguments: [String: JSONValue]) throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        let copy = try library.duplicateState(stateID, name: arguments["name"]?.stringValue)
+        return stateEntry(copy).encodedString
+    }
+
+    private func runDeleteState(_ arguments: [String: JSONValue]) throws -> String {
+        let stateID = try uuidArgument(arguments["state_id"])
+        guard let state = library.state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        try library.deleteState(stateID)
+        return "VM state \u{201C}\(state.name)\u{201D} (\(stateID.uuidString)) was deleted."
+    }
+
+    /// One state as a JSON entry for tool responses.
+    private func stateEntry(_ state: VMStateEntity) -> JSONValue {
+        .object([
+            "id": .string(state.id.uuidString),
+            "name": .string(state.name),
+            "image_id": .string(state.imageID.uuidString),
+            "cpu_count": .number(Double(state.cpuCount)),
+            "memory_bytes": .number(Double(state.memorySizeBytes)),
+            "extra_disks": .number(Double(state.extraDisks.count)),
+            "has_saved_state": .bool(state.savedStateFileName != nil),
+        ])
+    }
+
+    /// GiB to bytes with clamping so an extreme agent-provided value can
+    /// never trap on `UInt64(Double)` overflow (mirrors CreateStateSheet).
+    private static func gibBytes(_ value: JSONValue) -> UInt64 {
+        let giB = value.doubleValue ?? 8
+        return UInt64((min(max(0.5, giB), 2048)) * 1_073_741_824)
     }
 
     private func runStartVM(_ arguments: [String: JSONValue]) async throws -> String {
@@ -722,7 +786,8 @@ enum MCPTool {
     /// Explicit list: protocol-derived `allCases` synthesis is unreliable under
     /// MainActor default isolation.
     static var all: [MCPTool] {
-        [.listImages, .listStates, .startVM, .stopVM,
+        [.listImages, .listStates, .createState, .editState, .duplicateState, .deleteState,
+         .startVM, .stopVM,
          .attachProject, .detachProject, .listProjects,
          .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus,
          .debugRecoveryBoot, .uiElements, .uiPress, .uiType]
@@ -730,6 +795,10 @@ enum MCPTool {
 
     case listImages
     case listStates
+    case createState
+    case editState
+    case duplicateState
+    case deleteState
     case startVM
     case stopVM
     case attachProject
@@ -750,6 +819,10 @@ enum MCPTool {
         switch self {
         case .listImages: return "list_images"
         case .listStates: return "list_states"
+        case .createState: return "create_state"
+        case .editState: return "edit_state"
+        case .duplicateState: return "duplicate_state"
+        case .deleteState: return "delete_state"
         case .startVM: return "start_vm"
         case .stopVM: return "stop_vm"
         case .attachProject: return "attach_project"
@@ -774,6 +847,23 @@ enum MCPTool {
             return "List VM images (OS-only base disks) available in the library."
         case .listStates:
             return "List VM states (runnable environments) with their IDs and status."
+        case .createState:
+            return "Create a new VM state (runnable environment) from a VM image: give image_id "
+                   + "(from list_images) and a name. cpu_count (default 4) and memory_gib "
+                   + "(default 8) are optional. The state starts empty (fresh guest); the "
+                   + "overlay is created on first start. Returns the new state's JSON."
+        case .editState:
+            return "Edit a VM state's metadata: rename it (name) and set its notes. Returns "
+                   + "the updated state's JSON. Resource changes (CPU/RAM/disks) are only "
+                   + "available in the app's Edit VM State menu while the VM is stopped."
+        case .duplicateState:
+            return "Duplicate a VM state as a full clone for safekeeping: the copy keeps the "
+                   + "source's disk contents (everything the guest wrote), machine identity, "
+                   + "extra disks, and saved machine state, under a new ID. Pass name to "
+                   + "rename the copy (default \"<source name> copy\"). The source must not "
+                   + "be running. Returns the copy's JSON."
+        case .deleteState:
+            return "Delete a VM state and all of its artifacts. The state must not be running."
         case .startVM:
             return "Start a VM state. Optionally claim its single agentic session lease with session_id."
         case .stopVM:
@@ -818,6 +908,29 @@ enum MCPTool {
         switch self {
         case .listImages, .listStates, .listProjects:
             break
+        case .createState:
+            properties["image_id"] = .object(["type": .string("string")])
+            properties["name"] = .object(["type": .string("string")])
+            properties["cpu_count"] = .object(["type": .string("number"),
+                                               "description": .string("vCPU count (default 4).")])
+            properties["memory_gib"] = .object(["type": .string("number"),
+                                                "description": .string("Memory in GiB (default 8).")])
+            required = [.string("image_id"), .string("name")]
+        case .editState:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["name"] = .object(["type": .string("string"),
+                                          "description": .string("New name.")])
+            properties["notes"] = .object(["type": .string("string"),
+                                           "description": .string("New notes text.")])
+            required = [.string("state_id")]
+        case .duplicateState:
+            properties["state_id"] = .object(["type": .string("string")])
+            properties["name"] = .object(["type": .string("string"),
+                                          "description": .string("Name for the copy (default \"<source name> copy\").")])
+            required = [.string("state_id")]
+        case .deleteState:
+            properties["state_id"] = .object(["type": .string("string")])
+            required = [.string("state_id")]
         case .startVM:
             properties["state_id"] = .object(["type": .string("string")])
             properties["session_id"] = .object(["type": .string("string")])
