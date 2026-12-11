@@ -15,14 +15,31 @@ final class GuestProvisioningStepsTests: XCTestCase {
         XCTAssertEqual(GuestProvisioningSteps.allIDs.first, "ssh-key")
         XCTAssertEqual(GuestProvisioningSteps.allIDs.last, "session-hygiene")
         XCTAssertEqual(GuestProvisioningSteps.allIDs[1], "sudo-drop-in")
-        XCTAssertEqual(GuestProvisioningSteps.allIDs[2], "tcc-capture")
-        XCTAssertEqual(GuestProvisioningSteps.allIDs[3], "tcc-automation")
-        XCTAssertEqual(GuestProvisioningSteps.allIDs[4], "automation-mode")
-        XCTAssertEqual(GuestProvisioningSteps.allIDs[5], "screen-sharing")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[2], "mount-exchange")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[3], "tcc-capture")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[4], "tcc-automation")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[5], "automation-mode")
+        XCTAssertEqual(GuestProvisioningSteps.allIDs[6], "screen-sharing")
     }
 
     func testFlavorVersionBumpedSoProvisionedStatesRerun() {
-        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 4)
+        XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 5)
+    }
+
+    /// The Exchange mount cannot be a bake-once step: a macOS guest never
+    /// auto-mounts the virtiofs share and a mount does not survive a guest
+    /// reboot, so the check must probe the live mount state (the run
+    /// re-probes every step on every start) and the command must mount
+    /// only when the share is not visible yet.
+    func testMountExchangeStepIsElevatedIdempotentAndProbesTheLiveMount() {
+        let step = GuestProvisioningSteps.mountExchange()
+        XCTAssertTrue(step.requiresElevation)
+        XCTAssertTrue(step.command.hasPrefix("[ -d /Volumes/vmex/Exchange ] || "),
+                      "an already-mounted share must short-circuit instead of failing")
+        XCTAssertTrue(step.command.contains("mkdir -p /Volumes/vmex"))
+        XCTAssertTrue(step.command.contains("/sbin/mount_virtiofs vmex /Volumes/vmex"))
+        XCTAssertEqual(step.check, "test -d /Volumes/vmex/Exchange")
+        XCTAssertTrue(step.failureHint.contains("recovery boot"))
     }
 
     func testSSHKeyStepRunsUnprivilegedAndIsIdempotent() {
