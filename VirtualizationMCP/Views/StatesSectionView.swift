@@ -34,6 +34,8 @@ struct StatesSectionView: View {
                     StateRow(state: state,
                              imageName: model.imageName(for: state),
                              isRunning: model.isRunning(state.id),
+                             onStart: { Task { await model.start(state.id) } },
+                             onRecovery: { Task { await model.startRecovery(state.id) } },
                              onEdit: { model.beginEdit(state) },
                              onRename: { model.beginRename(state) },
                              onDuplicate: { model.duplicate(state) },
@@ -129,6 +131,22 @@ extension StatesSectionView {
             createTarget = image
         }
 
+        func start(_ stateID: UUID) async {
+            do {
+                try await vmManager.start(stateID: stateID)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+
+        func startRecovery(_ stateID: UUID) async {
+            do {
+                try await vmManager.start(stateID: stateID, recoveryBoot: true)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+
         func cancelCreate() {
             createTarget = nil
         }
@@ -215,6 +233,8 @@ private struct StateRow: View {
     let state: VMStateEntity
     let imageName: String
     let isRunning: Bool
+    let onStart: () -> Void
+    let onRecovery: () -> Void
     let onEdit: () -> Void
     let onRename: () -> Void
     let onDuplicate: () -> Void
@@ -238,6 +258,10 @@ private struct StateRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            if !isRunning {
+                Button("Start", action: onStart)
+                Button("Recovery", action: onRecovery)
+            }
             Menu {
                 Button("Show Display…") {
                     openWindow(id: "vm-display", value: state.id)
