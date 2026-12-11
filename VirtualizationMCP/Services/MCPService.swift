@@ -152,6 +152,7 @@ final class MCPService {
         case .uiElements: return textContent(try await runUIElements(arguments))
         case .uiPress: return textContent(try await runUIPress(arguments))
         case .uiType: return textContent(try await runUIType(arguments))
+        case .instructions: return textContent(try runInstructions())
         }
     }
 
@@ -356,6 +357,57 @@ final class MCPService {
             "attached": .array(exchange.listProjects().map { JSONValue.string($0) }),
             "uploads": .array(exchange.listUploads().map { JSONValue.string($0) }),
         ]).encodedString
+    }
+
+    // MARK: - Instructions
+
+    private func runInstructions() throws -> String {
+        try Self.instructionsText(password: library.guestCredentials.password())
+    }
+
+    /// The agent-facing usage instructions. Pure so tests can inspect the
+    /// composition; the managed password is interpolated by the caller.
+    static func instructionsText(password: String) throws -> String {
+        return """
+        VirtualizationMCP manages macOS virtual machines. A library holds VM \
+        images (OS-only base disks) and VM states (runnable environments \
+        built on an image with their own CPU, RAM, disks and optional saved \
+        state). The menu bar app exposes this MCP server for agents.
+
+        Typical workflow:
+        1. list_images / list_states to see what exists.
+        2. start_vm with a state_id; pass session_id to claim the state's \
+        single agentic session lease. At most two macOS VMs run at once on \
+        Apple Silicon.
+        3. attach_project to make a host project visible in the guest at \
+        /Volumes/vmex/Exchange/Projects/<name> (host_path needs a one-time \
+        sandbox grant via the menu bar app: Grant Project Access…). \
+        list_projects shows what is attached.
+        4. Interact with the running guest: ssh_run for shell commands, \
+        ui_elements / ui_press / ui_type for accessibility-driven UI \
+        driving (get exact element titles from ui_elements), screenshot \
+        for a PNG of the guest screen, vm_ip for the guest address.
+        5. provisioning_status reports the guest setup steps (SSH key, \
+        sudo, TCC grants) per state; failed steps retry on the next start.
+        6. stop_vm to shut down (save=true first saves the machine state). \
+        debug_recovery_boot boots a state into macOS Recovery for the \
+        SIP-off flow.
+
+        Rules:
+        - Always run SSH commands in the background if your harness \
+        supports background tasks: long commands then leave you free to \
+        keep interacting with the guest UI and dismiss any prompts that \
+        appear there.
+        - ssh_run commands run as root by default (passwordless sudo, \
+        self-installed on first use); set elevated=false to run as the \
+        user. Pass host to override the resolved guest address.
+        - Use read_log (e.g. component=MCP) to debug failed tool calls.
+
+        Root password: the managed agent account \
+        (\(GuestCredentialsStore.guestUsername)) uses this password in \
+        every state; sudo with it elevates to root:
+        \(password)
+        """
     }
 
     // MARK: - Log
@@ -790,7 +842,7 @@ enum MCPTool {
          .startVM, .stopVM,
          .attachProject, .detachProject, .listProjects,
          .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus,
-         .debugRecoveryBoot, .uiElements, .uiPress, .uiType]
+         .debugRecoveryBoot, .uiElements, .uiPress, .uiType, .instructions]
     }
 
     case listImages
@@ -814,6 +866,7 @@ enum MCPTool {
     case uiElements
     case uiPress
     case uiType
+    case instructions
 
     var name: String {
         switch self {
@@ -838,6 +891,7 @@ enum MCPTool {
         case .uiElements: return "ui_elements"
         case .uiPress: return "ui_press"
         case .uiType: return "ui_type"
+        case .instructions: return "instructions"
         }
     }
 
@@ -898,6 +952,8 @@ enum MCPTool {
             return "Press a button (or any AX element) in a running VM state guest app by role + exact title — get exact titles from ui_elements. Default path is the AX press action; mode=\"click\" forces the CGEventPostToPid click at the element's center (the tool response says which path ran). Requires post-setup provisioning complete (see provisioning_status); a -25204 error means the Accessibility grant is missing."
         case .uiType:
             return "Type text into a running VM state guest app as focus-independent keystrokes via CGEventPostToPid (printable ASCII, tab, return). Verify the result with ui_elements (text values) or screenshot. Requires post-setup provisioning complete (see provisioning_status)."
+        case .instructions:
+            return "General instructions for using this virtualization app: the typical workflow (list, start, attach projects, interact over SSH and UI tools, stop), operating rules — including running SSH commands in the background so the guest UI stays interactive — and the managed root password. Call this once at the start of a session."
         }
     }
 
@@ -1016,6 +1072,8 @@ enum MCPTool {
             properties["host"] = .object(["type": .string("string"),
                                           "description": .string("Guest IP or hostname override; resolved from the DHCP lease when omitted.")])
             required = [.string("state_id"), .string("process"), .string("text")]
+        case .instructions:
+            break
         }
 
         var schema: [String: JSONValue] = [
