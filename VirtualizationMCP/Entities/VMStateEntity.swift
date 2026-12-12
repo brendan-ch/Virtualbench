@@ -14,6 +14,11 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
     var machineIdentifierData: Data
     var extraDisks: [ExtraDiskEntity]
     var savedStateFileName: String?
+    /// Fingerprint (allocated size and modification timestamp) of the boot
+    /// overlay captured while the VM was paused for the save. A saved machine
+    /// state is only valid on the exact disk it was saved with; a nil or
+    /// mismatched signature means the save is stale and must not be restored.
+    var savedStateDiskSignature: String?
     var activeSessionID: String?
     /// Post-setup step completion; nil until the first provisioning run.
     var provisioning: ProvisioningEntity?
@@ -28,6 +33,7 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
          machineIdentifierData: Data,
          extraDisks: [ExtraDiskEntity] = [],
          savedStateFileName: String? = nil,
+         savedStateDiskSignature: String? = nil,
          activeSessionID: String? = nil,
          provisioning: ProvisioningEntity? = nil,
          createdAt: Date = Date()) {
@@ -40,6 +46,7 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
         self.machineIdentifierData = machineIdentifierData
         self.extraDisks = extraDisks
         self.savedStateFileName = savedStateFileName
+        self.savedStateDiskSignature = savedStateDiskSignature
         self.activeSessionID = activeSessionID
         self.provisioning = provisioning
         self.createdAt = createdAt

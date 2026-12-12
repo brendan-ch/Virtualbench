@@ -83,8 +83,21 @@ final class VMControllerService: NSObject {
                let store,
                FileManager.default.fileExists(
                    atPath: store.stateDirectory(state.id)
-                       .appendingPathComponent(savedFileName).path) {
+                       .appendingPathComponent(savedFileName).path),
+               store.savedMachineStateMatchesOverlay(state.id) {
                 try await restore(machine: machine, state: state, image: image)
+            } else if let store, state.savedStateFileName != nil {
+                EventLogService.shared.log("Virtualization",
+                                    "Discarding the saved machine state: the overlay "
+                                        + "changed since the save (or the save predates "
+                                        + "signature tracking), so a restore would put a "
+                                        + "stale memory image on a moved-on disk and "
+                                        + "corrupt the guest",
+                                    level: .warning, stateID: state.id)
+                store.discardSavedMachineState(stateID: state.id)
+                EventLogService.shared.log("Virtualization", "Booting fresh",
+                                           stateID: state.id)
+                try await boot(machine: machine, image: image)
             } else {
                 EventLogService.shared.log("Virtualization", "Booting fresh",
                                            stateID: state.id)
@@ -307,6 +320,69 @@ final class VMControllerService: NSObject {
                 case .failure(let error): continuation.resume(throwing: error)
                 }
             }
+        }
+    }
+
+    /// Suspend-to-disk for stop(save=true): pause, save, then stop without
+    /// resuming. A resumed guest writes to the overlay after the snapshot, so
+    /// the save would no longer match the disk it must be restored onto;
+    /// stopping from the paused state freezes the overlay at exactly the
+    /// snapshot. The stop is destructive — the guest gets no shutdown chance,
+    /// which is what freezing the disk requires.
+    func saveAndStop() async throws {
+        guard let machine, runState == .running else {
+            throw LibraryError.stateBusy(stateID, reason: "VM must be running to save state")
+        }
+        guard let store else { return }
+
+        EventLogService.shared.log("Virtualization", "Saving machine state", stateID: stateID)
+        do {
+            try await withCheckedThrowingContinuation { continuation in
+                machine.pause { result in
+                    switch result {
+                    case .success: continuation.resume()
+                    case .failure(let error): continuation.resume(throwing: error)
+                    }
+                }
+            }
+            runState = .paused
+            let saveURL = store.stateDirectory(stateID).appendingPathComponent("saved.vzvmsave")
+            try await withCheckedThrowingContinuation { continuation in
+                machine.saveMachineStateTo(url: saveURL) { error in
+                    switch error {
+                    case nil: continuation.resume()
+                    case .some(let error): continuation.resume(throwing: error)
+                    }
+                }
+            }
+            try store.setSavedMachineState(stateID, fileName: "saved.vzvmsave")
+            EventLogService.shared.log("Virtualization",
+                                "Machine state saved to saved.vzvmsave; stopping without "
+                                    + "resuming so the save stays valid for the next start",
+                                stateID: stateID)
+            runState = .stopping
+            try await withCheckedThrowingContinuation { continuation in
+                machine.stop { error in
+                    switch error {
+                    case nil: continuation.resume()
+                    case .some(let error): continuation.resume(throwing: error)
+                    }
+                }
+            }
+            runState = .idle
+            self.machine = nil
+            manager?.controllerDidStop(stateID: stateID)
+        } catch {
+            EventLogService.shared.log("Virtualization",
+                                "Machine state save failed: \(error.localizedDescription)",
+                                level: .error, stateID: stateID)
+            do {
+                try await resume()
+                runState = .running
+            } catch {
+                try? await forceStop()
+            }
+            throw error
         }
     }
 

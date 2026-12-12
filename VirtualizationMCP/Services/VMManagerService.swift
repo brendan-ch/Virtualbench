@@ -230,6 +230,16 @@ final class VMManagerService: ObservableObject {
         try await controller.saveMachineState()
     }
 
+    /// Suspend-to-disk for stop(save=true): saves the machine state and
+    /// stops the VM without resuming, freezing the overlay at the snapshot
+    /// so the save stays restorable.
+    func saveAndStop(stateID: UUID) async throws {
+        guard let controller = controllers[stateID] else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        try await controller.saveAndStop()
+    }
+
     func controllerDidStop(stateID: UUID) {
         controllers[stateID] = nil
         runStates[stateID] = nil

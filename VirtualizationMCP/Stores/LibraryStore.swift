@@ -593,6 +593,7 @@ final class LibraryStore: ObservableObject {
                                  machineIdentifierData: source.machineIdentifierData,
                                  extraDisks: source.extraDisks,
                                  savedStateFileName: source.savedStateFileName,
+                                 savedStateDiskSignature: source.savedStateDiskSignature,
                                  provisioning: source.provisioning)
         do {
             try FileManager.default.copyItem(at: stateDirectory(source.id),
@@ -611,18 +612,45 @@ final class LibraryStore: ObservableObject {
     }
 
     /// Registers a saved machine state file (written by the VM manager) in the
-    /// catalog, replacing any previous save.
+    /// catalog, replacing any previous save. The boot overlay's fingerprint is
+    /// captured with it: a restore is only valid on the exact disk the save
+    /// was taken from, so the fingerprint is what lets a later start tell a
+    /// restorable save from a stale one.
     func setSavedMachineState(_ stateID: UUID, fileName: String) throws {
         guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
             throw LibraryError.stateNotFound(stateID)
         }
         library.states[index].savedStateFileName = fileName
+        library.states[index].savedStateDiskSignature = Self
+            .overlaySignature(at: stateDirectory(stateID).appendingPathComponent("overlay.asif"))
+    }
+
+    /// True when the recorded save was taken on the overlay as it exists now.
+    /// A save without a signature predates signature tracking and can never
+    /// be verified, so it counts as stale.
+    func savedMachineStateMatchesOverlay(_ stateID: UUID) -> Bool {
+        guard let state = state(withID: stateID),
+              let signature = state.savedStateDiskSignature else { return false }
+        return Self.overlaySignature(at: stateDirectory(stateID)
+            .appendingPathComponent("overlay.asif")) == signature
+    }
+
+    /// The fingerprint of an overlay file: allocated size plus modification
+    /// timestamp, as an exact string. A guest write either grows the overlay
+    /// or rewrites blocks in place, so every drift changes at least one of
+    /// the two.
+    private static func overlaySignature(at url: URL) -> String? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = attributes[.size] as? Int64,
+              let modified = attributes[.modificationDate] as? Date else { return nil }
+        return "\(size):\(modified.timeIntervalSinceReferenceDate)"
     }
 
     func discardSavedMachineState(stateID: UUID) {
         guard let index = library.states.firstIndex(where: { $0.id == stateID }) else { return }
         guard let fileName = library.states[index].savedStateFileName else { return }
         library.states[index].savedStateFileName = nil
+        library.states[index].savedStateDiskSignature = nil
         let url = stateDirectory(stateID).appendingPathComponent(fileName)
         try? FileManager.default.removeItem(at: url)
     }

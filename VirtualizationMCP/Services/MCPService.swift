@@ -264,7 +264,11 @@ final class MCPService {
     private func runStopVM(_ arguments: [String: JSONValue]) async throws -> String {
         let stateID = try uuidArgument(arguments["state_id"])
         if arguments["save"]?.boolValue == true {
-            try await vmManager.saveMachineState(stateID: stateID)
+            try await vmManager.saveAndStop(stateID: stateID)
+            return "VM state \(stateID.uuidString) saved its machine state and stopped "
+                + "without resuming, so the save matches the disk; the next start "
+                + "restores it instead of booting fresh. The stop was destructive — "
+                + "the guest got no shutdown chance."
         }
         switch try await vmManager.stop(stateID: stateID) {
         case .guestShutdown:
@@ -391,7 +395,9 @@ final class MCPService {
         for a PNG of the guest screen, vm_ip for the guest address.
         5. provisioning_status reports the guest setup steps (SSH key, \
         sudo, TCC grants) per state; failed steps retry on the next start.
-        6. stop_vm to shut down (save=true first saves the machine state). \
+        6. stop_vm to shut down (save=true suspends to disk: the machine \
+        state is saved and the VM stops without resuming, so the next start \
+        restores the snapshot). \
         debug_recovery_boot boots a state into macOS Recovery for the \
         SIP-off flow.
 
@@ -927,7 +933,9 @@ enum MCPTool {
                    + "is asked over SSH to shut down now, with a destructive force stop as "
                    + "fallback when it does not finish. Guests without SSH access get a plain "
                    + "stop request, which may prompt for confirmation inside the guest. Set "
-                   + "save=true to save the machine state first."
+                   + "save=true to suspend to disk instead: the machine state is saved and the "
+                   + "VM stops immediately without resuming (destructive), so the save matches "
+                   + "the disk exactly and the next start restores it."
         case .attachProject:
             return "Attach a project to the shared directory via symlink: a host directory path (host_path) is first cloned copy-on-write into Exchange/Uploads so the guest can follow the attachment, or a project already in Exchange/Uploads (e.g. from an earlier attachment) is attached directly. host_path needs a one-time sandbox grant: open the menu bar app, choose Grant Project Access…, and pick the folder or an ancestor (e.g. ~/Developer). Guests see it at /Volumes/vmex/Exchange/Projects/<name>."
         case .detachProject:

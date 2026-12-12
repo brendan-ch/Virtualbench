@@ -107,6 +107,15 @@ final class DuplicateStateTests: LibraryStoreTestCase {
         XCTAssertEqual(copy.provisioning, source.provisioning)
     }
 
+    func testDuplicateCarriesASaveThatStillMatchesItsOverlay() throws {
+        let source = try makeFullState()
+
+        let copy = try store.duplicateState(source.id)
+
+        XCTAssertTrue(store.savedMachineStateMatchesOverlay(copy.id),
+                      "the copied save must remain restorable on the copied overlay")
+    }
+
     func testDuplicateWorksWithoutOverlayOrSavedState() throws {
         let image = try makeImage()
         let source = try store.createState(fromImage: image.id, name: "fresh",
