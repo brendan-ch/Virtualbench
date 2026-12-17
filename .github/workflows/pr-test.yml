@@ -7,23 +7,13 @@ on:
 
 jobs:
   test:
-    name: Build and run all tests on ${{ matrix.name }}
-    runs-on: ${{ matrix.runs-on }}
+    name: Build and run all tests on macOS 27
+    # No macos-26 leg: its Xcode 26.x cannot read the JSON project format
+    # (project.xcproj needs Xcode 27), so xcodebuild fails there with
+    # "missing its project.pbxproj". The app still runs on macOS 26 — the
+    # deployment target is 26.0 — but CI can only compile it with Xcode 27.
+    runs-on: xcode-27
     timeout-minutes: 30
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macOS 26
-            runs-on: macos-26
-            # Newest Xcode on the macOS 26 image; its SDK has no DiskImageKit,
-            # so this leg exercises the macOS 26 fallback code paths.
-            xcode: /Applications/Xcode_26.6.app
-          - name: macOS 27
-            runs-on: xcode-27
-            # See https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
-            xcode: /Applications/Xcode_27.2.app
 
     steps:
       - name: Checkout current repository
@@ -31,7 +21,8 @@ jobs:
 
       - name: Set Xcode version
         run: |
-          sudo xcode-select -s "${{ matrix.xcode }}"
+          # See https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
+          sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Build the app
         run: |
