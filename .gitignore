@@ -63,6 +63,9 @@ fastlane/test_output
 
 # Build products (xcodebuild writes to ./build in this project)
 build/
+
+# Release workflow exports (xcodebuild archive/export + notarization)
+output/
 DerivedData/
 
 # Playwright MCP session artifacts
