@@ -1,6 +1,8 @@
 import Foundation
 import Virtualization
+#if canImport(DiskImageKit)
 import DiskImageKit
+#endif
 
 enum VMConfigurationError: LocalizedError {
     case missingHardwareModel(UUID)
@@ -179,6 +181,10 @@ enum VMConfigurationBuilder {
     /// Boots from `base image (read-only) + per-state overlay (writable)`.
     /// The overlay is created on first start by DiskImageKit; existing overlays
     /// are re-opened so the environment keeps its changes across restarts.
+    /// On macOS 26 (no DiskImageKit) the per-state overlay is instead a
+    /// copy-on-write clone of the base disk attached read-write — the same
+    /// never-write-the-base architecture, with the clone byte-identical to
+    /// its RAW base image.
     private static func makeBootDiskAttachment(image: VMImageEntity,
                                                state: VMStateEntity,
                                                store: LibraryStore) async throws -> VZDiskImageStorageDeviceAttachment {
@@ -197,17 +203,74 @@ enum VMConfigurationBuilder {
             guard allocatedBytes > 1_048_576 else {
                 throw VMConfigurationError.blankBaseDisk(baseDiskURL.path)
             }
-            let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
-            let stacked: StackedImage
-            if FileManager.default.fileExists(atPath: overlayURL.path) {
-                let overlayImage = try DiskImage(opening: .open(url: overlayURL))
-                stacked = try baseImage.appending(overlayImage)
-            } else {
-                stacked = try baseImage.appending(.asifLayer(url: overlayURL, type: .overlay))
+            #if canImport(DiskImageKit)
+            if #available(macOS 27.0, *) {
+                let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
+                let stacked: StackedImage
+                if FileManager.default.fileExists(atPath: overlayURL.path) {
+                    let overlayImage = try DiskImage(opening: .open(url: overlayURL))
+                    stacked = try baseImage.appending(overlayImage)
+                } else {
+                    stacked = try baseImage.appending(.asifLayer(url: overlayURL, type: .overlay))
+                }
+                return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
             }
-            return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
+            #endif
+            try materializeOverlayClone(baseDiskURL: baseDiskURL, overlayURL: overlayURL)
+            try validateRawOverlayPair(baseDiskURL: baseDiskURL,
+                                       overlayURL: overlayURL,
+                                       stateID: state.id)
+            return try VZDiskImageStorageDeviceAttachment(url: overlayURL, readOnly: false)
         }.value
         return attachment
+    }
+
+    /// The RAW attachment can only mount RAW images: ASIF/DiskImageKit files
+    /// carry a "shdw" header that VZ would expose to the guest as block 0 of
+    /// the disk. The clone fallback therefore rejects a "shdw" base or
+    /// overlay — a base in that format can never boot on this path, and an
+    /// overlay with it was written by a DiskImageKit build — plus a size
+    /// mismatch with the base, which means the overlay does not belong to
+    /// this image.
+    nonisolated static func validateRawOverlayPair(baseDiskURL: URL,
+                                                   overlayURL: URL,
+                                                   stateID: UUID) throws {
+        if startsWithShadowMagic(baseDiskURL) || startsWithShadowMagic(overlayURL) {
+            throw VMConfigurationError.incompatibleOverlay(
+                stateID,
+                underlying: "the boot disk is in ASIF/DiskImageKit format, which "
+                    + "only macOS 27 or newer can attach")
+        }
+        let overlaySize = try logicalFileSize(overlayURL)
+        let baseSize = try logicalFileSize(baseDiskURL)
+        guard overlaySize == baseSize else {
+            throw VMConfigurationError.incompatibleOverlay(
+                stateID,
+                underlying: "the overlay size \(overlaySize) does not match the "
+                    + "base image size \(baseSize); reset the state")
+        }
+    }
+
+    nonisolated private static func startsWithShadowMagic(_ url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: 4) else { return false }
+        return header == Data("shdw".utf8)
+    }
+
+    nonisolated private static func logicalFileSize(_ url: URL) throws -> UInt64 {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return attributes[.size] as? UInt64 ?? 0
+    }
+
+    /// macOS 26 boot-disk fallback: materializes the state's writable disk as
+    /// an APFS copy-on-write clone of the base image when it does not exist
+    /// yet. Existing overlays are never touched, so a state keeps its changes
+    /// across restarts and stays compatible with the DiskImageKit layout.
+    nonisolated static func materializeOverlayClone(baseDiskURL: URL,
+                                                    overlayURL: URL) throws {
+        guard !FileManager.default.fileExists(atPath: overlayURL.path) else { return }
+        try FileManager.default.copyItem(at: baseDiskURL, to: overlayURL)
     }
 
     private static func clampResources(cpuCount: Int,

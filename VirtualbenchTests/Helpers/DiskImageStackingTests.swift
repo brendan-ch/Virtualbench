@@ -1,9 +1,13 @@
 import XCTest
+#if canImport(DiskImageKit)
 import DiskImageKit
 import Virtualization
 
 /// Verifies that DiskImageKit can stack a per-state ASIF overlay layer on top
 /// of a read-only base disk of each format we may ship as a VM image.
+/// Compiled only where DiskImageKit exists (Xcode 27+ SDKs); the macOS 26
+/// fallback is covered by OverlayCloneTests.
+@available(macOS 27.0, *)
 @MainActor
 final class DiskImageStackingTests: XCTestCase {
 
@@ -63,3 +67,4 @@ final class DiskImageStackingTests: XCTestCase {
         return url
     }
 }
+#endif
