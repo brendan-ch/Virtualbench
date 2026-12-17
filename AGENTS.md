@@ -54,6 +54,15 @@ making changes; it collects the traps we have actually hit.
 - Architecture mirrors Apple's `sharedBaseImageSampleApp`: VM **image** = OS-only base disk (read-only) + hardware model; VM **state** = per-state ASIF **overlay** stacked on the base (DiskImageKit; on macOS 26 hosts DiskImageKit does not exist, so the overlay is an APFS copy-on-write clone of the base disk attached read-write, and `validateRawOverlayPair` rejects ASIF/"shdw"-format disks there; after a host upgrade to 27 those RAW clones are attached directly, since DiskImageKit cannot stack a layerless image), own machine identifier, RAM/CPU, extra disks, optional saved machine state (`.vzvmsave`).
 - A saved machine state (`.vzvmsave`) is only valid on the exact disk it was saved with; VZ validates the *config*, not disk drift, so a restore over an overlay the guest wrote to after the save silently corrupts the guest (garbage file reads, wedged VM). Therefore: every save records the overlay's signature (size + mtime) in the catalog, and start only restores when the overlay still matches — stale or pre-signature saves are discarded with a warning and the state boots fresh. Suspend-to-disk (`stop_vm(save=true)`) is `pause()` → `saveMachineStateTo(url:)` → destructive `stop()` **without resuming**, freezing the overlay at the snapshot; the menu bar's standalone "Save state" checkpoint does pause → save → `resume()`, so its save is honored only until the guest writes again. Restore sequence: build identical config → check the signature → `restoreMachineStateFrom(url:)` → `resume()`; on restore failure delete the save and boot fresh. `validateSaveRestoreSupport()` at config-build time.
 - `vm.stop` is **destructive** (no clean guest shutdown); graceful is `requestStop()`.
+- A state's boot disk capacity ("base storage") is resizable from Edit State
+  Sheet while the VM is stopped: `configureState` records
+  `baseStorageSizeBytes` (nil = inherit the base image's size) grow-only
+  (never below the base image or the overlay's current size; shrinking would
+  cut off the guest's filesystem) and discards the saved machine state. The
+  overlay grows at next start: DiskImageKit stacks `truncate(blockCount:)`
+  the top layer (the topmost layer determines the stack's size); RAW clone
+  overlays extend in place via file truncate. The guest must expand its APFS
+  container to use the added space.
 - Editing a state invalidates its saved machine state — always discard the `.vzvmsave` when RAM/CPU/disks change.
 - One stable virtiofs shared directory (Exchange root, tag `vmex`) is mounted into every VM; attach/detach projects by symlink inside it — never copy files, never restart the VM to re-share.
 
