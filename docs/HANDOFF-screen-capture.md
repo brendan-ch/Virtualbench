@@ -47,7 +47,7 @@ build settings went through the sanctioned `xcrun xcodeproj` CLI
 to `project.xcproj` directly — a `copy` build phase with
 `"bundle-base-path": "executables-directory"` on the app target, plus a
 `target-membership` entry on the `<PRODUCTS>/VMCPAskpass` reference carrying
-the phase name-path (`"VirtualizationMCP/copy/Embed Helper Tools"`) and
+the phase name-path (`"Virtualbench/copy/Embed Helper Tools"`) and
 `"code-sign-on-copy": true`. Schema per the open-source
 `apple/xcode-project-format`.
 

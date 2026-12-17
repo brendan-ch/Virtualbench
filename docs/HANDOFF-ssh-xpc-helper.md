@@ -1,9 +1,9 @@
-# Handoff — Unsandboxed SSH helper (XPC service) for VirtualizationMCP
+# Handoff — Unsandboxed SSH helper (XPC service) for Virtualbench
 
 ## Mission
 
 Make the documented SSH flow (`ssh_run` / `ssh_info`) work inside the **App
-Sandbox–enabled Release build** of VirtualizationMCP by moving process
+Sandbox–enabled Release build** of Virtualbench by moving process
 execution (ssh, ssh-keyscan, lease-file read, askpass) into an embedded
 **helper XPC service that runs without the App Sandbox**. The main app stays
 sandboxed for distribution; the helper does the privileged-by-OS-config work.
@@ -26,21 +26,21 @@ piece. Do not redesign the SSH logic — reuse it.
 
 Key files:
 
-- `VirtualizationMCP/Core/GuestSSH.swift` — all SSH execution: lease parsing
+- `Virtualbench/Core/GuestSSH.swift` — all SSH execution: lease parsing
   (`leaseIPAddress(forMAC:leasesText:)`), NAT probe (`reachableSSHHosts`,
   `probeGuestAddress`), argv building (`buildArguments`), expect driver
   (`passwordExpectScript` / `passwordCommandScript` / `executeWithPassword`),
   process runner (`execute(arguments:environment:timeout:)`).
-- `VirtualizationMCP/Core/SSHKeyStore.swift` — managed ed25519 keypair under
+- `Virtualbench/Core/SSHKeyStore.swift` — managed ed25519 keypair under
   `<base>/SSH`, `known_hosts` file, askpass script materialization.
-- `VirtualizationMCP/Core/GuestCredentials.swift` — managed guest password
+- `Virtualbench/Core/GuestCredentials.swift` — managed guest password
   (`<base>/Guest/password`, 28 alphanumeric chars).
-- `VirtualizationMCP/MCP/MCPService.swift` — `ssh_run` / `ssh_info` MCP tools;
+- `Virtualbench/MCP/MCPService.swift` — `ssh_run` / `ssh_info` MCP tools;
   `runSSHRun` builds key material and calls `GuestSSH.runElevatedCommand`.
-- `VirtualizationMCP/Core/VMController.swift` — boot passes
+- `Virtualbench/Core/VMController.swift` — boot passes
   `VZMacGuestProvisioningOptions` (user `agent`, managed password, Remote
   Login, auto-login) on every start; Apple applies it at first boot only.
-- Tests: `VirtualizationMCPTests/GuestSSHTests.swift`,
+- Tests: `VirtualbenchTests/GuestSSHTests.swift`,
   `GuestSSHProbeTests.swift`, `GuestSSHLeaseTests.swift` (pure-logic tests;
   no network in the suite).
 
@@ -117,12 +117,12 @@ key/password auth, subnet probe. That is the reference behavior.
 ## Acceptance criteria (DONE WHEN)
 
 - [ ] `xcodebuild build` Debug succeeds; test suite passes via
-      `xcodebuild build -project VirtualizationMCP.xcodeproj -target
-      VirtualizationMCPTests -configuration Debug -sdk macosx -quiet` then
-      `xcrun xctest build/Debug/VirtualizationMCPTests.xctest`
+      `xcodebuild build -project Virtualbench.xcodeproj -target
+      VirtualbenchTests -configuration Debug -sdk macosx -quiet` then
+      `xcrun xctest build/Debug/VirtualbenchTests.xctest`
       (73 tests today; add pure-logic tests for any new parsing/wiring).
 - [ ] A **sandboxed Release archive** builds
-      (`xcodebuild archive -scheme VirtualizationMCP -configuration Release
+      (`xcodebuild archive -scheme Virtualbench -configuration Release
       -destination "generic/platform=macOS"`, default signing, team
       `4A9XHUS87Q`) and exports (options plist as above).
 - [ ] With only that sandboxed build running (port 7717), over the MCP:

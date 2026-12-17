@@ -170,7 +170,7 @@ user-visible strings.
 2. **Write the C source** into the new target (start from `clickprobe.c`
    below, extend per the interface section). Compile warnings-clean.
 3. **Pure command builders.** New Swift file
-   `VirtualizationMCP/Helpers/GuestAXCommands.swift` (an `enum` namespace,
+   `Virtualbench/Helpers/GuestAXCommands.swift` (an `enum` namespace,
    repo style) holding:
    - `ensureHelperCommand(base64: String) -> String` (the `[ -x … ] || {…}`
      clause),
@@ -191,7 +191,7 @@ user-visible strings.
    shape as the screenshot tool's, handlers `runUIElements` / `runUIPress` /
    `runUIType` following `runScreenshot` (state lookup → guest resolution →
    `GuestSSH.runElevatedCommand(..., elevated: false, ...)`).
-5. **Unit tests** (target `VirtualizationMCPTests`, file
+5. **Unit tests** (target `VirtualbenchTests`, file
    `Services/MCPAXToolTests.swift`, style of `ScreenshotServiceTests`):
    - `testToolsListIncludesUIPressWithSchema` — tool names + schemas.
    - Command-builder assertions: the ensure clause precedes the pgrep
@@ -202,9 +202,9 @@ user-visible strings.
      description names the failure path.
    - No step/version assertions change — provisioning is untouched.
 6. **Run the suite**: `xcodebuild build -project
-   VirtualizationMCP.xcodeproj -target VirtualizationMCPTests
+   Virtualbench.xcodeproj -target VirtualbenchTests
    -configuration Debug -sdk macosx -quiet` then `xcrun xctest
-   build/Debug/VirtualizationMCPTests.xctest`.
+   build/Debug/VirtualbenchTests.xctest`.
 7. **Live verification** (next section), then the repo's finish gates:
    relaunch discipline, archive, commit.
 
