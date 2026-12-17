@@ -168,4 +168,20 @@ final class StatesSectionViewModelTests: LibraryStoreTestCase {
         XCTAssertNil(model.resetTarget)
         XCTAssertNotNil(store.state(withID: state.id))
     }
+
+    func testStartSurfacesErrorForUnknownState() async {
+        let model = makeModel()
+
+        await model.start(UUID())
+
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    func testStartRecoverySurfacesErrorForUnknownState() async {
+        let model = makeModel()
+
+        await model.startRecovery(UUID())
+
+        XCTAssertNotNil(model.errorMessage)
+    }
 }

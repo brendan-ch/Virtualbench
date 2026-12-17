@@ -118,6 +118,9 @@ struct MenuBarContentView: View {
                 Button("Start") {
                     Task { await model.start(state.id) }
                 }
+                Button("Recovery") {
+                    Task { await model.start(state.id, recoveryBoot: true) }
+                }
             }
             Spacer()
         }
@@ -247,8 +250,10 @@ extension MenuBarContentView {
             return parts.joined(separator: " · ")
         }
 
-        func start(_ stateID: UUID) async {
-            await perform { try await vmManager.start(stateID: stateID) }
+        func start(_ stateID: UUID, recoveryBoot: Bool = false) async {
+            await perform {
+                try await vmManager.start(stateID: stateID, recoveryBoot: recoveryBoot)
+            }
         }
 
         func stop(_ stateID: UUID) async {

@@ -123,6 +123,17 @@ final class MenuBarViewModelTests: LibraryStoreTestCase {
         })
     }
 
+    func testRecoveryStartSurfacesErrorForUnknownState() async {
+        let model = makeModel()
+        let unknown = UUID()
+
+        await model.start(unknown, recoveryBoot: true)
+
+        XCTAssertTrue(EventLogService.shared.entries.contains {
+            $0.message.contains(unknown.uuidString)
+        })
+    }
+
     func testSaveMachineStateSurfacesErrorForUnknownState() async {
         let model = makeModel()
         let unknown = UUID()
