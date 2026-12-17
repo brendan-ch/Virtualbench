@@ -10,7 +10,8 @@ Apple's Virtualization framework (Apple silicon only).
 - **VM state** — a runnable environment derived from an image: CPU/RAM allocation,
   a per-state writable overlay layer stacked on the base image (DiskImageKit;
   macOS 26 hosts fall back to a copy-on-write clone of the base — DiskImageKit
-  is macOS 27 only),
+  is macOS 27 only — and states created that way keep working on a 27 host
+  via a direct read-write attachment of the clone),
   its own machine identifier, extra disks, an optional saved machine state
   (`.vzvmsave`), and at most one active agentic session lease.
 - Editing a state that has a saved machine state discards the save; the saved

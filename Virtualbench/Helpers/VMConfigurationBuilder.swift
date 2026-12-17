@@ -205,15 +205,9 @@ enum VMConfigurationBuilder {
             }
             #if canImport(DiskImageKit)
             if #available(macOS 27.0, *) {
-                let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
-                let stacked: StackedImage
-                if FileManager.default.fileExists(atPath: overlayURL.path) {
-                    let overlayImage = try DiskImage(opening: .open(url: overlayURL))
-                    stacked = try baseImage.appending(overlayImage)
-                } else {
-                    stacked = try baseImage.appending(.asifLayer(url: overlayURL, type: .overlay))
-                }
-                return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
+                return try makeBootDiskAttachmentOnHost27(baseDiskURL: baseDiskURL,
+                                                          overlayURL: overlayURL,
+                                                          stateID: state.id)
             }
             #endif
             try materializeOverlayClone(baseDiskURL: baseDiskURL, overlayURL: overlayURL)
@@ -224,6 +218,36 @@ enum VMConfigurationBuilder {
         }.value
         return attachment
     }
+
+    /// The macOS 27+ attachment: DiskImageKit stacks the overlay on the
+    /// read-only base. An overlay without the "shdw" magic is a RAW clone
+    /// written by a macOS 26 host (states survive a host upgrade to 27):
+    /// it is a complete standalone disk that DiskImageKit cannot stack
+    /// ("cannot add a layer without layer UUID"), so it is attached directly
+    /// read-write instead — same content, same file, no migration needed.
+    #if canImport(DiskImageKit)
+    @available(macOS 27.0, *)
+    nonisolated static func makeBootDiskAttachmentOnHost27(baseDiskURL: URL,
+                                                           overlayURL: URL,
+                                                           stateID: UUID) throws -> VZDiskImageStorageDeviceAttachment {
+        let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
+        if FileManager.default.fileExists(atPath: overlayURL.path) {
+            if startsWithShadowMagic(overlayURL) {
+                let overlayImage = try DiskImage(opening: .open(url: overlayURL))
+                guard overlayImage.layerUUID != nil else {
+                    throw VMConfigurationError.incompatibleOverlay(
+                        stateID,
+                        underlying: "the overlay is a full ASIF disk, not a writable layer")
+                }
+                let stacked = try baseImage.appending(overlayImage)
+                return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
+            }
+            return try VZDiskImageStorageDeviceAttachment(url: overlayURL, readOnly: false)
+        }
+        let stacked = try baseImage.appending(.asifLayer(url: overlayURL, type: .overlay))
+        return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
+    }
+    #endif
 
     /// The RAW attachment can only mount RAW images: ASIF/DiskImageKit files
     /// carry a "shdw" header that VZ would expose to the guest as block 0 of
