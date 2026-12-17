@@ -8,7 +8,9 @@ Apple's Virtualization framework (Apple silicon only).
 - **VM image** — OS only. A base disk image (ASIF), the hardware model data, and a
   template auxiliary storage. Shared by many states, never written while states exist.
 - **VM state** — a runnable environment derived from an image: CPU/RAM allocation,
-  a per-state writable overlay layer stacked on the base image (DiskImageKit),
+  a per-state writable overlay layer stacked on the base image (DiskImageKit;
+  macOS 26 hosts fall back to a copy-on-write clone of the base — DiskImageKit
+  is macOS 27 only),
   its own machine identifier, extra disks, an optional saved machine state
   (`.vzvmsave`), and at most one active agentic session lease.
 - Editing a state that has a saved machine state discards the save; the saved
