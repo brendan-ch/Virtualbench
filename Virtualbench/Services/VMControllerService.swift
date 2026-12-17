@@ -119,8 +119,11 @@ final class VMControllerService: NSObject {
     /// Boots the state's VM fresh. Fresh installs from macOS 27+ images are
     /// provisioned at first boot with the app-managed agent account: Remote
     /// Login enabled, automatic login, so agents need no in-guest setup.
-    /// A recovery boot targets recoveryOS instead and skips provisioning,
-    /// which only applies to the installed volume's first boot.
+    /// Hosts below macOS 27 cannot provision (the guest configuration
+    /// protocol does not exist there); those guests boot unprovisioned and
+    /// surface as "not provisionable" over MCP. A recovery boot targets
+    /// recoveryOS instead and skips provisioning, which only applies to the
+    /// installed volume's first boot.
     private func boot(machine: VZVirtualMachine, image: VMImageEntity,
                       recoveryBoot: Bool = false) async throws {
         let startOptions = VZMacOSVirtualMachineStartOptions()
@@ -129,13 +132,20 @@ final class VMControllerService: NSObject {
             do {
                 if let store,
                    let password = try? store.guestCredentials.password() {
-                    let provisioning = VZMacGuestProvisioningOptions()
-                    provisioning.fullName = GuestCredentialsStore.guestFullName
-                    provisioning.username = GuestCredentialsStore.guestUsername
-                    provisioning.password = password
-                    provisioning.logsInAutomatically = true
-                    provisioning.enablesRemoteLogin = true
-                    try startOptions.setGuestProvisioning(provisioning)
+                    if #available(macOS 27.0, *) {
+                        let provisioning = VZMacGuestProvisioningOptions()
+                        provisioning.fullName = GuestCredentialsStore.guestFullName
+                        provisioning.username = GuestCredentialsStore.guestUsername
+                        provisioning.password = password
+                        provisioning.logsInAutomatically = true
+                        provisioning.enablesRemoteLogin = true
+                        try startOptions.setGuestProvisioning(provisioning)
+                    } else {
+                        EventLogService.shared.log("Virtualization",
+                                            "Guest provisioning requires macOS 27; "
+                                            + "booting unprovisioned",
+                                            level: .warning)
+                    }
                 }
             } catch {
                 // Provisioning is best-effort: older SDKs, invalid credentials, or

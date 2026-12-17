@@ -7,7 +7,11 @@ on:
 
 jobs:
   test:
-    name: Build and run all tests on macOS
+    name: Build and run all tests on macOS 27
+    # No macos-26 leg: its Xcode 26.x cannot read the JSON project format
+    # (project.xcproj needs Xcode 27), so xcodebuild fails there with
+    # "missing its project.pbxproj". The app still runs on macOS 26 — the
+    # deployment target is 26.0 — but CI can only compile it with Xcode 27.
     runs-on: xcode-27
     timeout-minutes: 30
 
@@ -21,17 +25,11 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Build the app
-        env:
-          # The runner OS is 27.0.1 while the project targets 27.2; lower the
-          # deployment target just for CI so the test runner can execute.
-          MACOSX_DEPLOYMENT_TARGET: 27.0
         run: |
           xcodebuild build -project Virtualbench.xcodeproj -target Virtualbench \
             -configuration Debug -sdk macosx CODE_SIGNING_ALLOWED=NO -quiet
 
       - name: Build tests
-        env:
-          MACOSX_DEPLOYMENT_TARGET: 27.0
         run: |
           xcodebuild build -project Virtualbench.xcodeproj -target VirtualbenchTests \
             -configuration Debug -sdk macosx CODE_SIGNING_ALLOWED=NO -quiet

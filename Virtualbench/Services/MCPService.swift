@@ -304,12 +304,15 @@ final class MCPService {
             "name": .string(state.name),
             "provisioning_active": .bool(vmManager.provisioning.isProvisioning(state.id)),
         ]
-        if GuestProvisioningService.provisionable(
-                imageVersion: library.image(withID: state.imageID)?.macOSVersion) == false {
+        if GuestProvisioningService.reportsNotProvisionable(
+                imageVersion: library.image(withID: state.imageID)?.macOSVersion,
+                record: state.provisioning) {
             entry["status"] = .string("not-provisionable")
             entry["note"] = .string(
                 "The image predates macOS 27 first-boot provisioning: no managed guest account "
-                    + "exists. Set up Remote Login and the app's SSH key manually (see ssh_info).")
+                    + "exists yet. Set up the account and Remote Login manually (see ssh_info) — "
+                    + "the app probes on every start and provisions automatically once the "
+                    + "managed password authenticates.")
             return .object(entry)
         }
         guard let record = state.provisioning else {
@@ -530,7 +533,8 @@ final class MCPService {
                 + "ssh_run elevates via passwordless sudo it installs itself. For older "
                 + "images, enable Remote Login in the guest (System Settings → General → "
                 + "Sharing) and create or reuse an account; ssh_run then authenticates with "
-                + "the managed password via askpass."),
+                + "the managed password via askpass. The app probes on every start and runs "
+                + "the post-setup steps automatically once the managed password authenticates."),
         ]
         if address == nil {
             entry["guest_ip_hint"] = .string(addressErrorDescription

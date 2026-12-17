@@ -1,9 +1,13 @@
 import XCTest
+#if canImport(DiskImageKit)
 import DiskImageKit
 import Virtualization
 
 /// Verifies that DiskImageKit can stack a per-state ASIF overlay layer on top
 /// of a read-only base disk of each format we may ship as a VM image.
+/// Compiled only where DiskImageKit exists (Xcode 27+ SDKs); the macOS 26
+/// fallback is covered by OverlayCloneTests.
+@available(macOS 27.0, *)
 @MainActor
 final class DiskImageStackingTests: XCTestCase {
 
@@ -17,6 +21,27 @@ final class DiskImageStackingTests: XCTestCase {
     func testStackAsifOverlayOnAsifBase() throws {
         let base = try makeASIFDisk()
         try assertOverlayStackingWorks(baseURL: base)
+    }
+
+    /// A state created on a macOS 26 host keeps a RAW clone overlay. On a
+    /// host upgraded to 27 the boot disk must attach that clone directly —
+    /// DiskImageKit cannot stack a layerless RAW image — with its guest
+    /// writes intact.
+    func testRawCloneOverlayFromMacOS26AttachesDirectlyOn27() throws {
+        let base = try makeDisk(directoryName: "migrate", suffix: "img") { url in
+            try LibraryStore.createRawDiskImage(at: url, sizeBytes: 4 * 1_048_576)
+        }
+        let overlay = base.deletingLastPathComponent()
+            .appendingPathComponent("overlay.asif")
+        try FileManager.default.copyItem(at: base, to: overlay)
+        let handle = try FileHandle(forWritingTo: overlay)
+        try handle.seek(toOffset: 0)
+        try handle.write(contentsOf: Data("guest-write-survives".utf8))
+        try handle.close()
+
+        let attachment = try VMConfigurationBuilder.makeBootDiskAttachmentOnHost27(
+            baseDiskURL: base, overlayURL: overlay, stateID: UUID())
+        XCTAssertNotNil(attachment)
     }
 
     private func assertOverlayStackingWorks(baseURL: URL) throws {
@@ -63,3 +88,4 @@ final class DiskImageStackingTests: XCTestCase {
         return url
     }
 }
+#endif

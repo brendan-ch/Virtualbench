@@ -144,7 +144,12 @@ Settings → Debug tab is where users find out, never a modal.
   A future SIP-off flavor adds its TCC steps here. Bumping a
   flavor's version re-runs outstanding steps against the new definitions.
 - States installed from macOS < 27 images have no managed account and no
-  managed password; provisioning cannot apply to them. Their status is
+  managed password; first-boot provisioning cannot have created them.
+  Provisioning is not abandoned for them: every start runs a short SSH
+  probe (`manualBootstrapProbeSeconds`) with the managed credentials, and
+  once the user's manual bootstrap answers — account created, Remote Login
+  enabled (see the `ssh_info` bootstrap hint) — the steps run and the
+  record describes the state from then on. Until then the status is
   "not provisionable", with the existing manual bootstrap hint from
   `ssh_info` — not a failure.
 

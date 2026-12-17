@@ -13,6 +13,35 @@ final class GuestProvisioningLogicTests: XCTestCase {
         XCTAssertEqual(GuestProvisioningService.provisionable(imageVersion: "imported"), nil)
     }
 
+    func testProbeBudgetIsShortForPre27ImagesOnly() {
+        XCTAssertEqual(GuestProvisioningService.probeBudget(imageVersion: "26.6.1"),
+                       GuestProvisioningService.manualBootstrapProbeSeconds)
+        XCTAssertEqual(GuestProvisioningService.probeBudget(imageVersion: "15.5"),
+                       GuestProvisioningService.manualBootstrapProbeSeconds)
+        XCTAssertEqual(GuestProvisioningService.probeBudget(imageVersion: "27.0.1"),
+                       GuestProvisioningService.sshWaitSeconds)
+        XCTAssertEqual(GuestProvisioningService.probeBudget(imageVersion: nil),
+                       GuestProvisioningService.sshWaitSeconds)
+    }
+
+    func testNotProvisionableOnlyWithoutRecordedProgress() {
+        let completed = GuestProvisioningService.completing(nil, stepID: "ssh-key")
+        let failed = GuestProvisioningService.failing(nil, stepID: "ssh-key", reason: "boom")
+        XCTAssertTrue(GuestProvisioningService.reportsNotProvisionable(
+            imageVersion: "26.6.1", record: nil))
+        XCTAssertTrue(GuestProvisioningService.reportsNotProvisionable(
+            imageVersion: "26.6.1",
+            record: ProvisioningEntity(version: GuestProvisioningSteps.flavorVersion)))
+        XCTAssertFalse(GuestProvisioningService.reportsNotProvisionable(
+            imageVersion: "26.6.1", record: completed))
+        XCTAssertFalse(GuestProvisioningService.reportsNotProvisionable(
+            imageVersion: "26.6.1", record: failed))
+        XCTAssertFalse(GuestProvisioningService.reportsNotProvisionable(
+            imageVersion: "27.0.1", record: nil))
+        XCTAssertFalse(GuestProvisioningService.reportsNotProvisionable(
+            imageVersion: nil, record: nil))
+    }
+
     func testCompletingBuildsRecordWithCurrentFlavorVersion() {
         let record = GuestProvisioningService.completing(nil, stepID: "ssh-key")
         XCTAssertEqual(record.version, GuestProvisioningSteps.flavorVersion)

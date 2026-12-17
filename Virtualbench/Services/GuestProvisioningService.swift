@@ -9,6 +9,10 @@ import Foundation
 @MainActor
 final class GuestProvisioningService {
     static let sshWaitSeconds: TimeInterval = 15 * 60
+    /// Short probe budget for pre-27 images: SSH only ever answers once the
+    /// user has manually bootstrapped the managed account, so unlike a 27
+    /// first boot there is nothing to wait out — the next start probes again.
+    static let manualBootstrapProbeSeconds: TimeInterval = 2 * 60
     static let pollInterval: TimeInterval = 10
     static let stepAttempts = 3
     static let stepRetryDelay: TimeInterval = 3
@@ -56,6 +60,28 @@ final class GuestProvisioningService {
         return major >= 27
     }
 
+    /// How long to wait for guest SSH before giving up on this start. Pre-27
+    /// images never auto-start SSH (first-boot provisioning created it on
+    /// 27); their SSH only answers once the user has manually bootstrapped
+    /// the managed account, so a short probe keeps unbootstrapped states
+    /// cheap while still catching a bootstrap made during the boot window.
+    static func probeBudget(imageVersion: String?) -> TimeInterval {
+        provisionable(imageVersion: imageVersion) == false
+            ? manualBootstrapProbeSeconds
+            : sshWaitSeconds
+    }
+
+    /// Whether provisioning_status reports the state as not provisionable:
+    /// a pre-27 image with no recorded provisioning progress. Once the
+    /// manual bootstrap has been detected and steps ran, the record — not
+    /// the image version — describes the state.
+    static func reportsNotProvisionable(imageVersion: String?,
+                                        record: ProvisioningEntity?) -> Bool {
+        guard provisionable(imageVersion: imageVersion) == false else { return false }
+        guard let record else { return true }
+        return record.completed.isEmpty && record.failed.isEmpty
+    }
+
     static func completing(_ record: ProvisioningEntity?,
                            stepID: String) -> ProvisioningEntity {
         var record = record ?? ProvisioningEntity()
@@ -99,12 +125,7 @@ final class GuestProvisioningService {
     private func provision(stateID: UUID) async {
         guard let state = library.state(withID: stateID),
               let image = library.image(withID: state.imageID) else { return }
-        guard Self.provisionable(imageVersion: image.macOSVersion) != false else { return }
-        EventLogService.shared.log(
-            "Guest Provisioning",
-            "\(state.name): starting post-setup provisioning",
-            stateID: stateID)
-
+        let legacyImage = Self.provisionable(imageVersion: image.macOSVersion) == false
         guard let password = try? library.guestCredentials.password() else {
             EventLogService.shared.log(
                 "Guest Provisioning",
@@ -126,13 +147,26 @@ final class GuestProvisioningService {
             return
         }
 
-        guard await waitForSSH(state: state, keys: keys, password: password) else {
+        EventLogService.shared.log(
+            "Guest Provisioning",
+            "\(state.name): starting post-setup provisioning",
+            stateID: stateID)
+        guard await waitForSSH(state: state, keys: keys, password: password,
+                               budget: Self.probeBudget(imageVersion: image.macOSVersion)) else {
             if Task.isCancelled { return }
-            EventLogService.shared.log(
-                "Guest Provisioning",
-                "\(state.name): guest SSH did not become reachable within "
-                    + "\(Int(Self.sshWaitSeconds / 60)) minutes; post-setup steps were not run",
-                level: .error, stateID: stateID)
+            if legacyImage {
+                EventLogService.shared.log(
+                    "Guest Provisioning",
+                    "\(state.name): managed account not reachable yet — bootstrap it manually "
+                        + "(see ssh_info); probing again on the next start",
+                    stateID: stateID)
+            } else {
+                EventLogService.shared.log(
+                    "Guest Provisioning",
+                    "\(state.name): guest SSH did not become reachable within "
+                        + "\(Int(Self.sshWaitSeconds / 60)) minutes; post-setup steps were not run",
+                    level: .error, stateID: stateID)
+            }
             return
         }
         EventLogService.shared.log(
@@ -220,11 +254,14 @@ final class GuestProvisioningService {
     }
 
     /// Polls until the guest answers SSH with either auth mode, within the
-    /// overall wait budget a macOS guest needs to boot.
+    /// given budget (the full boot budget for 27 guests, a short manual-
+    /// bootstrap probe for pre-27 images). Times out as `false` so the
+    /// caller never runs steps against an unreachable guest.
     private func waitForSSH(state: VMStateEntity,
                             keys: SSHKeyMaterial,
-                            password: String) async -> Bool {
-        let deadline = Date().addingTimeInterval(Self.sshWaitSeconds)
+                            password: String,
+                            budget: TimeInterval) async -> Bool {
+        let deadline = Date().addingTimeInterval(budget)
         while Date() < deadline {
             if Task.isCancelled { return false }
             do {
@@ -238,7 +275,7 @@ final class GuestProvisioningService {
                 try await Task.sleep(nanoseconds: UInt64(Self.pollInterval) * 1_000_000_000)
             } catch { return false }
         }
-        return !Task.isCancelled
+        return false
     }
 
     private func run(_ command: String,
