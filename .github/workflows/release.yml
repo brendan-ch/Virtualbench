@@ -9,6 +9,10 @@ on:
         description: 'Version number (e.g., 1.2.3)'
         required: true
         type: string
+      rebuild-nonce:
+        description: 'Must match the nonce used by the Build and notarize run, if any'
+        required: false
+        type: string
 
 jobs:
   release:
@@ -20,7 +24,29 @@ jobs:
       - name: Checkout current repository
         uses: actions/checkout@v4
 
+      - name: Validate version input
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-A-Za-z0-9.]*)?$ ]]; then
+            echo "Invalid version: $VERSION"; exit 1
+          fi
+
+      # Restores the notarized app zip built by the "Build and notarize"
+      # workflow for this exact commit and version. On a cache hit the
+      # signing, build, and notarization steps are skipped entirely; a miss
+      # falls back to building here. Note that Actions caches are
+      # branch-scoped: dispatch this workflow on the same branch/ref the
+      # build ran on (or build on main) for the cache to be visible.
+      - name: Look up cached notarized build for this commit
+        id: cached-build
+        uses: actions/cache/restore@v4
+        with:
+          path: output/app.zip
+          key: notarized-app-${{ github.sha }}-${{ inputs.version }}${{ inputs.rebuild-nonce && format('-{0}', inputs.rebuild-nonce) || '' }}
+
       - name: Import certificate into keychain
+        if: steps.cached-build.outputs.cache-hit != 'true'
         env:
           # The base64-encoded certificate exported from Keychain Access
           MACOS_DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 }}
@@ -50,17 +76,19 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_CI_KEYCHAIN_RANDOM_PWD" build.keychain
 
       - name: Set Xcode version
+        if: steps.cached-build.outputs.cache-hit != 'true'
         run: |
           # See https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
           sudo xcode-select -s /Applications/Xcode_27.2.app
 
       - name: Build and export the app
+        if: steps.cached-build.outputs.cache-hit != 'true'
         run: |
           echo "Archive app"
           xcodebuild archive -project Virtualbench.xcodeproj -scheme Virtualbench \
             -configuration Release -destination 'generic/platform=macOS' \
             -archivePath output/Virtualbench.xcarchive \
-            MARKETING_VERSION="${{ github.event.inputs.version }}" \
+            MARKETING_VERSION="${{ inputs.version }}" \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="Developer ID Application" \
             DEVELOPMENT_TEAM=4A9XHUS87Q
@@ -72,6 +100,7 @@ jobs:
 
       # From https://federicoterzi.com/blog/automatic-code-signing-and-notarization-for-macos-apps-using-github-actions/
       - name: Notarize app bundle
+        if: steps.cached-build.outputs.cache-hit != 'true'
         env:
           MACOS_NOTARIZATION_APPLE_ID_EMAIL: ${{ secrets.MACOS_NOTARIZATION_APPLE_ID_EMAIL }}
           MACOS_NOTARIZATION_TEAM_ID: ${{ secrets.MACOS_NOTARIZATION_TEAM_ID }}
@@ -108,8 +137,8 @@ jobs:
 
       - name: Push release tag
         run: |
-          git tag -a "${{ github.event.inputs.version }}" -m "Add version ${{ github.event.inputs.version }}"
-          git push origin ${{ github.event.inputs.version }}
+          git tag -a "${{ inputs.version }}" -m "Add version ${{ inputs.version }}"
+          git push origin ${{ inputs.version }}
 
       - name: Create new release from tag
         uses: softprops/action-gh-release@v2
@@ -117,5 +146,5 @@ jobs:
           draft: true
           files: |
             output/app.zip
-          name: "${{ github.event.inputs.version }}"
-          tag_name: "${{ github.event.inputs.version }}"
+          name: "${{ inputs.version }}"
+          tag_name: "${{ inputs.version }}"
