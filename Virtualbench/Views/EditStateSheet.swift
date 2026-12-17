@@ -5,8 +5,8 @@ struct EditStateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: ViewModel
 
-    init(state: VMStateEntity, library: LibraryStore) {
-        _model = State(wrappedValue: ViewModel(state: state, library: library))
+    init(state: VMStateEntity, library: LibraryStore, isRunning: Bool = false) {
+        _model = State(wrappedValue: ViewModel(state: state, library: library, isRunning: isRunning))
     }
 
     var body: some View {
@@ -26,6 +26,24 @@ struct EditStateSheet: View {
                 Text("Memory (GiB)")
                 TextField("GiB", value: $model.memoryGiB, format: .number)
                     .frame(width: 80)
+            }
+            HStack {
+                Text("Base Storage (GiB)")
+                TextField("GiB", value: $model.baseStorageGiB, format: .number)
+                    .frame(width: 80)
+                    .disabled(model.isRunning)
+                Spacer()
+                if model.isRunning {
+                    Text("Stop the VM to change base storage.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !model.isRunning {
+                Text("Base storage cannot be shrunk. After growing, expand the "
+                     + "APFS container inside the guest to use the added space.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             TextField("Notes", text: $model.notes)
             ExtraDisksEditor(model: model)
@@ -52,22 +70,28 @@ extension EditStateSheet {
     final class ViewModel {
         var cpuCount: Int
         var memoryGiB: Double
+        var baseStorageGiB: Double
         var notes: String
         var newDiskGiB = 32.0
         private(set) var disks: [ExtraDiskEntity]
         private(set) var saveErrorMessage: String?
         private(set) var diskErrorMessage: String?
 
+        let isRunning: Bool
         let hasSavedState: Bool
         private let stateID: UUID
         private let library: LibraryStore
 
-        init(state: VMStateEntity, library: LibraryStore) {
+        init(state: VMStateEntity, library: LibraryStore, isRunning: Bool = false) {
             stateID = state.id
             self.library = library
+            self.isRunning = isRunning
             hasSavedState = state.savedStateFileName != nil
             cpuCount = state.cpuCount
             memoryGiB = Double(state.memorySizeBytes) / 1_073_741_824
+            let bounds = try? library.baseStorageBounds(for: state.id)
+            baseStorageGiB = Double(bounds?.currentBytes
+                                    ?? state.baseStorageSizeBytes ?? 0) / 1_073_741_824
             notes = state.notes
             disks = state.extraDisks
         }
@@ -78,7 +102,8 @@ extension EditStateSheet {
                     stateID,
                     cpuCount: min(max(1, cpuCount), 64),
                     memorySizeBytes: CreateStateSheet.ViewModel.memoryBytes(fromGiB: memoryGiB),
-                    extraDisks: library.state(withID: stateID)?.extraDisks ?? [])
+                    extraDisks: library.state(withID: stateID)?.extraDisks ?? [],
+                    baseStorageSizeBytes: Self.diskBytes(fromGiB: baseStorageGiB))
                 try library.updateState(stateID, notes: notes)
                 return true
             } catch {

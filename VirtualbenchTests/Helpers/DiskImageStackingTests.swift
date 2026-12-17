@@ -40,8 +40,49 @@ final class DiskImageStackingTests: XCTestCase {
         try handle.close()
 
         let attachment = try VMConfigurationBuilder.makeBootDiskAttachmentOnHost27(
-            baseDiskURL: base, overlayURL: overlay, stateID: UUID())
+            baseDiskURL: base, overlayURL: overlay,
+            targetSizeBytes: 4 * 1_048_576, stateID: UUID())
         XCTAssertNotNil(attachment)
+    }
+
+    /// The base storage option grows a state's boot disk: a macOS 26 RAW
+    /// clone overlay is extended in place on a macOS 27 host.
+    func testRawCloneOverlayGrowsToRequestedBaseStorageOn27() throws {
+        let base = try makeDisk(directoryName: "grow-raw", suffix: "img") { url in
+            try LibraryStore.createRawDiskImage(at: url, sizeBytes: 4 * 1_048_576)
+        }
+        let overlay = base.deletingLastPathComponent()
+            .appendingPathComponent("overlay.asif")
+        try FileManager.default.copyItem(at: base, to: overlay)
+
+        let attachment = try VMConfigurationBuilder.makeBootDiskAttachmentOnHost27(
+            baseDiskURL: base, overlayURL: overlay,
+            targetSizeBytes: 12 * 1_048_576, stateID: UUID())
+        XCTAssertNotNil(attachment)
+        let attributes = try FileManager.default.attributesOfItem(atPath: overlay.path)
+        XCTAssertEqual(attributes[.size] as? Int64, 12 * 1_048_576)
+    }
+
+    /// The base storage option also grows a DiskImageKit overlay layer: the
+    /// stacked image reports the larger size after truncating the top layer,
+    /// and the layer still stacks on the next start.
+    func testStackedOverlayLayerGrowsToRequestedBaseStorageOn27() throws {
+        let base = try makeDisk(directoryName: "grow-layer", suffix: "img") { url in
+            try LibraryStore.createRawDiskImage(at: url, sizeBytes: 4 * 1_048_576)
+        }
+        let overlay = base.deletingLastPathComponent()
+            .appendingPathComponent("overlay-\(UUID().uuidString).asif")
+        _ = try VMConfigurationBuilder.makeBootDiskAttachmentOnHost27(
+            baseDiskURL: base, overlayURL: overlay,
+            targetSizeBytes: 16 * 1_048_576, stateID: UUID())
+
+        let attachment = try VMConfigurationBuilder.makeBootDiskAttachmentOnHost27(
+            baseDiskURL: base, overlayURL: overlay,
+            targetSizeBytes: 16 * 1_048_576, stateID: UUID())
+        XCTAssertNotNil(attachment)
+        let stacked = try DiskImage(opening: .open(url: base, mode: .readOnly))
+            .appending(DiskImage(opening: .open(url: overlay)))
+        XCTAssertEqual(stacked.size, 16 * 1_048_576)
     }
 
     private func assertOverlayStackingWorks(baseURL: URL) throws {

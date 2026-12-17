@@ -4,7 +4,7 @@ import XCTest
 /// state's writable disk is an APFS copy-on-write clone of the base image,
 /// materialized only when it does not exist yet. States keep their changes
 /// across restarts, and the RAW-attachment validation rejects ASIF/DiskImageKit
-/// formats and overlays that do not belong to the base image.
+/// formats and overlays smaller than the base image (base storage only grows).
 @MainActor
 final class OverlayCloneTests: XCTestCase {
 
@@ -74,16 +74,25 @@ final class OverlayCloneTests: XCTestCase {
         }
     }
 
-    func testValidationRejectsOverlayFromAnotherImage() throws {
+    func testValidationRejectsOverlaySmallerThanBase() throws {
         let stateID = UUID()
         let (base, overlay) = try makeBaseWithMarkerAndClone()
-        try LibraryStore.createRawDiskImage(at: overlay, sizeBytes: 8 * 1_048_576)
+        try LibraryStore.createRawDiskImage(at: overlay, sizeBytes: 2 * 1_048_576)
         XCTAssertThrowsError(try VMConfigurationBuilder.validateRawOverlayPair(
             baseDiskURL: base, overlayURL: overlay, stateID: stateID)) { error in
             guard case VMConfigurationError.incompatibleOverlay = error else {
                 return XCTFail("expected incompatibleOverlay, got \(error)")
             }
         }
+    }
+
+    /// Base storage can be resized up, so an overlay larger than the base
+    /// image is legitimate: the grown clone still validates.
+    func testValidationAcceptsGrownOverlay() throws {
+        let (base, overlay) = try makeBaseWithMarkerAndClone()
+        try LibraryStore.createRawDiskImage(at: overlay, sizeBytes: 8 * 1_048_576)
+        XCTAssertNoThrow(try VMConfigurationBuilder.validateRawOverlayPair(
+            baseDiskURL: base, overlayURL: overlay, stateID: UUID()))
     }
 
     func testValidationRejectsAsifBase() throws {

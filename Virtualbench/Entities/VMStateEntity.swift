@@ -11,6 +11,10 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
     var imageID: UUID
     var cpuCount: Int
     var memorySizeBytes: UInt64
+    /// The boot disk capacity the state should have, overriding the base
+    /// image's disk size. nil means inherit. Grow-only: the disk is never
+    /// shrunk below what it already occupies.
+    var baseStorageSizeBytes: Int64?
     var machineIdentifierData: Data
     var extraDisks: [ExtraDiskEntity]
     var savedStateFileName: String?
@@ -30,6 +34,7 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
          imageID: UUID,
          cpuCount: Int,
          memorySizeBytes: UInt64,
+         baseStorageSizeBytes: Int64? = nil,
          machineIdentifierData: Data,
          extraDisks: [ExtraDiskEntity] = [],
          savedStateFileName: String? = nil,
@@ -43,6 +48,7 @@ struct VMStateEntity: Codable, Identifiable, Equatable {
         self.imageID = imageID
         self.cpuCount = cpuCount
         self.memorySizeBytes = memorySizeBytes
+        self.baseStorageSizeBytes = baseStorageSizeBytes
         self.machineIdentifierData = machineIdentifierData
         self.extraDisks = extraDisks
         self.savedStateFileName = savedStateFileName

@@ -498,11 +498,15 @@ final class LibraryStore: ObservableObject {
 
     /// Updates RAM/CPU/storage allocation. Only allowed while the state's VM is
     /// stopped; discards any saved machine state because a restore is only valid
-    /// for the configuration that saved it.
+    /// for the configuration that saved it. `baseStorageSizeBytes` (nil =
+    /// inherit the base image's disk size) is grow-only: the boot disk is never
+    /// resized below the base image or below the overlay's current size, since
+    /// shrinking would cut off the guest's filesystem.
     func configureState(_ stateID: UUID,
                         cpuCount: Int,
                         memorySizeBytes: UInt64,
-                        extraDisks: [ExtraDiskEntity]) throws {
+                        extraDisks: [ExtraDiskEntity],
+                        baseStorageSizeBytes: Int64?) throws {
         guard let index = library.states.firstIndex(where: { $0.id == stateID }) else {
             throw LibraryError.stateNotFound(stateID)
         }
@@ -510,10 +514,54 @@ final class LibraryStore: ObservableObject {
         guard cpuCount >= 1, memorySizeBytes > 0 else {
             throw LibraryError.io("CPU count must be >= 1 and memory must be positive.")
         }
+        if let requested = baseStorageSizeBytes {
+            let bounds = try baseStorageBounds(for: stateID)
+            guard requested >= bounds.minimumBytes else {
+                throw LibraryError.io("Base storage cannot be smaller than "
+                                      + "\(Self.gigabyteLabel(bounds.minimumBytes)); the disk "
+                                      + "cannot be shrunk.")
+            }
+            library.states[index].baseStorageSizeBytes = requested
+        } else {
+            library.states[index].baseStorageSizeBytes = nil
+        }
         library.states[index].cpuCount = cpuCount
         library.states[index].memorySizeBytes = memorySizeBytes
         library.states[index].extraDisks = extraDisks
         discardSavedMachineState(stateID: stateID)
+    }
+
+    struct BaseStorageBounds {
+        /// The capacity the state has now or materializes with on the next start.
+        var currentBytes: Int64
+        /// The smallest capacity the state can be resized to: never below the
+        /// base image, and never below what the overlay already occupies.
+        var minimumBytes: Int64
+    }
+
+    /// The boot disk capacity bounds of a state, computed from the base image
+    /// and the on-disk overlay. nil when the state or its image is missing.
+    func baseStorageBounds(for stateID: UUID) throws -> BaseStorageBounds {
+        guard let state = state(withID: stateID) else {
+            throw LibraryError.stateNotFound(stateID)
+        }
+        let baseDiskURL = try imageDiskURL(state.imageID)
+        let baseSize = try Self.logicalFileSize(baseDiskURL)
+        let overlayURL = stateDirectory(stateID).appendingPathComponent("overlay.asif")
+        let overlaySize = FileManager.default.fileExists(atPath: overlayURL.path)
+            ? try Self.logicalFileSize(overlayURL) : 0
+        let current = max(Int64(baseSize), state.baseStorageSizeBytes ?? 0)
+        return BaseStorageBounds(currentBytes: current,
+                                 minimumBytes: max(Int64(baseSize), Int64(overlaySize)))
+    }
+
+    private static func logicalFileSize(_ url: URL) throws -> Int64 {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return attributes[.size] as? Int64 ?? 0
+    }
+
+    private static func gigabyteLabel(_ bytes: Int64) -> String {
+        String(format: "%.1f GiB", Double(bytes) / 1_073_741_824)
     }
 
     /// Adds an extra disk to a state's storage allocation and creates its file
@@ -590,6 +638,7 @@ final class LibraryStore: ObservableObject {
                                  imageID: source.imageID,
                                  cpuCount: source.cpuCount,
                                  memorySizeBytes: source.memorySizeBytes,
+                                 baseStorageSizeBytes: source.baseStorageSizeBytes,
                                  machineIdentifierData: source.machineIdentifierData,
                                  extraDisks: source.extraDisks,
                                  savedStateFileName: source.savedStateFileName,

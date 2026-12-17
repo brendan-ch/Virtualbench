@@ -50,7 +50,8 @@ struct StatesSectionView: View {
         }
         .sheet(item: Binding(get: { model.editTarget },
                              set: { if $0 == nil { model.cancelEdit() } })) { state in
-            EditStateSheet(state: state, library: model.library)
+            EditStateSheet(state: state, library: model.library,
+                           isRunning: model.isRunning(state.id))
         }
         .alert("Rename State", isPresented: Binding(
             get: { model.renameTarget != nil },

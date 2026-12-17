@@ -96,7 +96,8 @@ final class StateCRUDTests: LibraryStoreTestCase {
         XCTAssertNotNil(store.state(withID: state.id)?.savedStateFileName)
 
         try store.configureState(state.id, cpuCount: 8,
-                                 memorySizeBytes: 8_589_934_592, extraDisks: [])
+                                 memorySizeBytes: 8_589_934_592, extraDisks: [],
+                                 baseStorageSizeBytes: nil)
         XCTAssertEqual(store.state(withID: state.id)?.cpuCount, 8)
         XCTAssertNil(store.state(withID: state.id)?.savedStateFileName)
         XCTAssertFalse(FileManager.default.fileExists(
@@ -107,7 +108,8 @@ final class StateCRUDTests: LibraryStoreTestCase {
         let state = try makeState()
         store.isStateRunning = { [stateID = state.id] id in id == stateID }
         XCTAssertThrowsError(try store.configureState(state.id, cpuCount: 8,
-                                                      memorySizeBytes: 1, extraDisks: []))
+                                                      memorySizeBytes: 1, extraDisks: [],
+                                                      baseStorageSizeBytes: nil))
         store.isStateRunning = { _ in false }
     }
 

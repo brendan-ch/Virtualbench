@@ -190,33 +190,54 @@ enum VMConfigurationBuilder {
                                                store: LibraryStore) async throws -> VZDiskImageStorageDeviceAttachment {
         let baseDiskURL = try store.imageDiskURL(image.id)
         let overlayURL = store.stateDirectory(state.id).appendingPathComponent("overlay.asif")
+        let baseStorageSizeBytes = state.baseStorageSizeBytes
+        let stateID = state.id
         let attachment: VZDiskImageStorageDeviceAttachment = try await Task.detached(priority: .userInitiated) {
-            guard FileManager.default.fileExists(atPath: baseDiskURL.path) else {
-                throw VMConfigurationError.baseDiskMissing(baseDiskURL.path)
-            }
-            // A truncate-created, never-installed base disk has no allocated
-            // blocks. VZ boots such a disk without error, producing a VM that
-            // runs forever with a black screen; fail fast instead.
-            let allocatedBytes = (try? baseDiskURL
-                .resourceValues(forKeys: [.fileAllocatedSizeKey])
-                .fileAllocatedSize) ?? 0
-            guard allocatedBytes > 1_048_576 else {
-                throw VMConfigurationError.blankBaseDisk(baseDiskURL.path)
-            }
-            #if canImport(DiskImageKit)
-            if #available(macOS 27.0, *) {
-                return try makeBootDiskAttachmentOnHost27(baseDiskURL: baseDiskURL,
-                                                          overlayURL: overlayURL,
-                                                          stateID: state.id)
-            }
-            #endif
-            try materializeOverlayClone(baseDiskURL: baseDiskURL, overlayURL: overlayURL)
-            try validateRawOverlayPair(baseDiskURL: baseDiskURL,
-                                       overlayURL: overlayURL,
-                                       stateID: state.id)
-            return try VZDiskImageStorageDeviceAttachment(url: overlayURL, readOnly: false)
+            try makeBootDiskContents(baseDiskURL: baseDiskURL,
+                                     overlayURL: overlayURL,
+                                     baseStorageSizeBytes: baseStorageSizeBytes,
+                                     stateID: stateID)
         }.value
         return attachment
+    }
+
+    /// The store-free core of the boot disk attachment: validates the base
+    /// disk, applies the state's base storage size to the overlay (grow-only),
+    /// and attaches. Extracted so tests can drive every overlay flavor
+    /// without a library.
+    nonisolated static func makeBootDiskContents(baseDiskURL: URL,
+                                                 overlayURL: URL,
+                                                 baseStorageSizeBytes: Int64?,
+                                                 stateID: UUID) throws -> VZDiskImageStorageDeviceAttachment {
+        guard FileManager.default.fileExists(atPath: baseDiskURL.path) else {
+            throw VMConfigurationError.baseDiskMissing(baseDiskURL.path)
+        }
+        // A truncate-created, never-installed base disk has no allocated
+        // blocks. VZ boots such a disk without error, producing a VM that
+        // runs forever with a black screen; fail fast instead.
+        let allocatedBytes = (try? baseDiskURL
+            .resourceValues(forKeys: [.fileAllocatedSizeKey])
+            .fileAllocatedSize) ?? 0
+        guard allocatedBytes > 1_048_576 else {
+            throw VMConfigurationError.blankBaseDisk(baseDiskURL.path)
+        }
+        let baseSize = try logicalFileSize(baseDiskURL)
+        let requested = UInt64(max(0, baseStorageSizeBytes ?? 0))
+        let targetSize = max(baseSize, requested)
+        #if canImport(DiskImageKit)
+        if #available(macOS 27.0, *) {
+            return try makeBootDiskAttachmentOnHost27(baseDiskURL: baseDiskURL,
+                                                      overlayURL: overlayURL,
+                                                      targetSizeBytes: targetSize,
+                                                      stateID: stateID)
+        }
+        #endif
+        try materializeOverlayClone(baseDiskURL: baseDiskURL, overlayURL: overlayURL)
+        try extendRawImageIfSmaller(overlayURL, toBytes: targetSize)
+        try validateRawOverlayPair(baseDiskURL: baseDiskURL,
+                                   overlayURL: overlayURL,
+                                   stateID: stateID)
+        return try VZDiskImageStorageDeviceAttachment(url: overlayURL, readOnly: false)
     }
 
     /// The macOS 27+ attachment: DiskImageKit stacks the overlay on the
@@ -225,10 +246,14 @@ enum VMConfigurationBuilder {
     /// it is a complete standalone disk that DiskImageKit cannot stack
     /// ("cannot add a layer without layer UUID"), so it is attached directly
     /// read-write instead — same content, same file, no migration needed.
+    /// `targetSizeBytes` grows the overlay when the stack is smaller: the
+    /// topmost layer determines the stack's size, and `truncate(blockCount:)`
+    /// extends exactly that layer.
     #if canImport(DiskImageKit)
     @available(macOS 27.0, *)
     nonisolated static func makeBootDiskAttachmentOnHost27(baseDiskURL: URL,
                                                            overlayURL: URL,
+                                                           targetSizeBytes: UInt64,
                                                            stateID: UUID) throws -> VZDiskImageStorageDeviceAttachment {
         let baseImage = try DiskImage(opening: .open(url: baseDiskURL, mode: .readOnly))
         if FileManager.default.fileExists(atPath: overlayURL.path) {
@@ -240,22 +265,48 @@ enum VMConfigurationBuilder {
                         underlying: "the overlay is a full ASIF disk, not a writable layer")
                 }
                 let stacked = try baseImage.appending(overlayImage)
+                try growStackedImage(stacked, toBytes: targetSizeBytes)
                 return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
             }
+            try extendRawImageIfSmaller(overlayURL, toBytes: targetSizeBytes)
             return try VZDiskImageStorageDeviceAttachment(url: overlayURL, readOnly: false)
         }
         let stacked = try baseImage.appending(.asifLayer(url: overlayURL, type: .overlay))
+        try growStackedImage(stacked, toBytes: targetSizeBytes)
         return try VZDiskImageStorageDeviceAttachment(diskImage: stacked)
     }
+
+    /// Extends a stacked image's top layer when the stack is smaller than the
+    /// target. Truncating below the current size is never done — the guest's
+    /// filesystem lives at the far end of the disk.
+    @available(macOS 27.0, *)
+    nonisolated private static func growStackedImage(_ stacked: any StackedImage,
+                                                     toBytes targetSize: UInt64) throws {
+        guard UInt64(stacked.size) < targetSize else { return }
+        let blockSize = stacked.blockSize.rawValue
+        let blockCount = (Int(targetSize) + blockSize - 1) / blockSize
+        try stacked.truncate(blockCount: blockCount)
+    }
     #endif
+
+    /// Grows a RAW overlay file in place when it is smaller than the target;
+    /// the extension is unallocated until the guest writes there. Never
+    /// truncates existing content.
+    nonisolated private static func extendRawImageIfSmaller(_ url: URL,
+                                                            toBytes targetSize: UInt64) throws {
+        guard try logicalFileSize(url) < targetSize else { return }
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.truncate(atOffset: targetSize)
+    }
 
     /// The RAW attachment can only mount RAW images: ASIF/DiskImageKit files
     /// carry a "shdw" header that VZ would expose to the guest as block 0 of
     /// the disk. The clone fallback therefore rejects a "shdw" base or
     /// overlay — a base in that format can never boot on this path, and an
-    /// overlay with it was written by a DiskImageKit build — plus a size
-    /// mismatch with the base, which means the overlay does not belong to
-    /// this image.
+    /// overlay with it was written by a DiskImageKit build — plus an overlay
+    /// smaller than the base, which means it does not belong to this image.
+    /// A grown overlay is legitimate: base storage can be resized up.
     nonisolated static func validateRawOverlayPair(baseDiskURL: URL,
                                                    overlayURL: URL,
                                                    stateID: UUID) throws {
@@ -267,10 +318,10 @@ enum VMConfigurationBuilder {
         }
         let overlaySize = try logicalFileSize(overlayURL)
         let baseSize = try logicalFileSize(baseDiskURL)
-        guard overlaySize == baseSize else {
+        guard overlaySize >= baseSize else {
             throw VMConfigurationError.incompatibleOverlay(
                 stateID,
-                underlying: "the overlay size \(overlaySize) does not match the "
+                underlying: "the overlay size \(overlaySize) is smaller than the "
                     + "base image size \(baseSize); reset the state")
         }
     }
