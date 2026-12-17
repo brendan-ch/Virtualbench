@@ -1,4 +1,4 @@
-# VirtualizationMCP
+# Virtualbench
 
 Menu bar app that manages reusable macOS virtual environments for agents, built on
 Apple's Virtualization framework (Apple silicon only).

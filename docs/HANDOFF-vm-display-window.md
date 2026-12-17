@@ -1,6 +1,6 @@
 # Handoff — VM Display Window feature
 
-You are implementing the **VM display window** for VirtualizationMCP in a worktree.
+You are implementing the **VM display window** for Virtualbench in a worktree.
 Read `AGENTS.md` first — it lists the project's real traps (new JSON project
 format, MainActor default isolation, how to run tests, scheme pitfalls). This
 doc gives you the feature-specific context on top of that.
@@ -16,8 +16,8 @@ doc gives you the feature-specific context on top of that.
   `list_states`, `start_vm`, `stop_vm`, `upload_project`, `attach_project`,
   `detach_project`, `list_projects`.
 - Tests: 27 passing. Run with:
-  `xcodebuild build -project VirtualizationMCP.xcodeproj -target VirtualizationMCPTests -configuration Debug -sdk macosx -quiet`
-  then `xcrun xctest build/Debug/VirtualizationMCPTests.xctest`.
+  `xcodebuild build -project Virtualbench.xcodeproj -target VirtualbenchTests -configuration Debug -sdk macosx -quiet`
+  then `xcrun xctest build/Debug/VirtualbenchTests.xctest`.
 
 ## Feature task
 
@@ -38,13 +38,13 @@ Requirements (from the product owner):
 
 ## Where to plug in
 
-- `VirtualizationMCP/Core/VMController.swift` — holds the live
+- `Virtualbench/Core/VMController.swift` — holds the live
   `VZVirtualMachine` in `private(set) var machine: VZVirtualMachine?` (MainActor).
   Expose it read-only, e.g. `func displayMachine() -> VZVirtualMachine?`.
-- `VirtualizationMCP/Core/VMManager.swift` — `@Published private(set) var
+- `Virtualbench/Core/VMManager.swift` — `@Published private(set) var
   controllers: [UUID: VMController]` drives the whole UI already; the menu bar
   re-renders off it. Add `func machine(for stateID: UUID) -> VZVirtualMachine?`.
-- `VirtualizationMCP/App/MyApp.swift` — scenes live here. Add a
+- `Virtualbench/App/MyApp.swift` — scenes live here. Add a
   `WindowGroup(id: "vm-display", for: UUID.self)` (or `Window` + `openWindow(value:)`)
   presenting the display view; call `openWindow(id:value:)` from the menu-bar row
   and/or a "Show Display" button in `ManagerView`'s `StateRow`.
@@ -105,7 +105,7 @@ struct VMDisplayView: NSViewRepresentable {
 
 ## Verification
 
-- Build green: `xcodebuild build -project VirtualizationMCP.xcodeproj -scheme VirtualizationMCP -destination platform=macOS -configuration Debug -quiet`
+- Build green: `xcodebuild build -project Virtualbench.xcodeproj -scheme Virtualbench -destination platform=macOS -configuration Debug -quiet`
 - All tests still pass (`xcrun xctest` command above).
 - Runtime check: run the app (`xcode_RunProject` Xcode-MCP tool works; `open` is
   shell-permission-gated), start a state, open the display window, resize it,
@@ -129,13 +129,13 @@ struct VMDisplayView: NSViewRepresentable {
   natural entry points; keep `StateRow`'s actions intact.
 - `LSUIElement` is not set, so the app shows in the Dock during dev — normal.
 - If you hit a build error about a missing symbol you just added, remember the
-  folder reference compiles *every* Swift file in `VirtualizationMCP/` —
+  folder reference compiles *every* Swift file in `Virtualbench/` —
   duplicates break the build; deleted files must actually be gone from disk.
-- Xcode previews: switch the active scheme to `VirtualizationMCP` (the app), not
-  `VirtualizationMCPTests`, or previews fail with `UnsupportedProductTypeError`.
+- Xcode previews: switch the active scheme to `Virtualbench` (the app), not
+  `VirtualbenchTests`, or previews fail with `UnsupportedProductTypeError`.
 
 ## Nice-to-haves if time remains
 
 - "Reset to Fresh" action for a state: stop VM, delete `States/<id>/overlay.asif`,
   next start recreates the overlay — that's the reusable-environment reset path.
-- Keep the display window title in sync: `<state name> — VirtualizationMCP`.
+- Keep the display window title in sync: `<state name> — Virtualbench`.

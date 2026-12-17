@@ -1,13 +1,13 @@
-# AGENTS.md — VirtualizationMCP
+# AGENTS.md — Virtualbench
 
 Guidance for AI agents (and humans) working in this repo. Read this before
 making changes; it collects the traps we have actually hit.
 
 ## Project structure
 
-- Xcode project uses the **new JSON project format** (`VirtualizationMCP.xcodeproj/project.xcproj`), not `project.pbxproj`. Never hand-edit pbxproj.
-- Source lives in `VirtualizationMCP/` (folder reference — every `.swift` file in it is compiled into the app automatically; **no project-file edits needed** to add files, but also **no way to exclude a file**, so no two files may declare the same symbol, and duplicate `@main` builds break).
-- Test sources live in `VirtualizationMCPTests/` (separate folder, separate target), split by the role of the thing under test, mirroring the app folders: `Stores/`, `Helpers/`, `Services/`, `ViewModels/`, plus `Support/` for the shared `LibraryStoreTestCase` fixture (subclass it for any test that needs a temp-directory `LibraryStore`).
+- Xcode project uses the **new JSON project format** (`Virtualbench.xcodeproj/project.xcproj`), not `project.pbxproj`. Never hand-edit pbxproj.
+- Source lives in `Virtualbench/` (folder reference — every `.swift` file in it is compiled into the app automatically; **no project-file edits needed** to add files, but also **no way to exclude a file**, so no two files may declare the same symbol, and duplicate `@main` builds break).
+- Test sources live in `VirtualbenchTests/` (separate folder, separate target), split by the role of the thing under test, mirroring the app folders: `Stores/`, `Helpers/`, `Services/`, `ViewModels/`, plus `Support/` for the shared `LibraryStoreTestCase` fixture (subclass it for any test that needs a temp-directory `LibraryStore`).
 - Files are organized **by role**; the type name states the role:
   - `Entities/` — data structures bound to the storage format; type names end
     in `-Entity` (`VMImageEntity`, `VMStateEntity`, `ExtraDiskEntity`,
@@ -21,24 +21,24 @@ making changes; it collects the traps we have actually hit.
     `EventLogService`) and the MCP stack (`MCPServerService`, `MCPService`,
     `ProjectExchangeService`, JSONRPC wire types).
   - `Views/` — one file per view; a view's file also declares its view model.
-  - `App/` — the entry point only (`VirtualizationMCPApp.swift`).
+  - `App/` — the entry point only (`VirtualbenchApp.swift`).
 
 ## New-format project file traps
 
 - `product-type` is written **without** the `com.apple.product-type.` prefix (e.g. `application`, `bundle.unit-test`).
 - Target-level `build-settings` do **not** inherit project-level build settings; every target must redeclare what it needs (`SWIFT_VERSION`, `SDKROOT`, deployment target, …).
 - Target dependencies in `dependencies` reference target **names**, not IDs.
-- `CODE_SIGN_ENTITLEMENTS` = `VirtualizationMCP/VirtualizationMCP.entitlements`; the app needs `com.apple.security.virtualization` (Virtualization framework) and `com.apple.security.network.server` (listening TCP). Add entitlements with the Xcode MCP tool, but verify the file afterwards — the tool has silently not persisted additions.
+- `CODE_SIGN_ENTITLEMENTS` = `Virtualbench/Virtualbench.entitlements`; the app needs `com.apple.security.virtualization` (Virtualization framework) and `com.apple.security.network.server` (listening TCP). Add entitlements with the Xcode MCP tool, but verify the file afterwards — the tool has silently not persisted additions.
 
 ## Build, test, verify
 
 - `xcodebuild` CLI works; the shell is usable but **some commands are intermittently permission-denied** — retry with a simpler command (no pipes, no `$()` substitution) or use the Xcode MCP tools.
-- Tests run with: `xcodebuild build -project VirtualizationMCP.xcodeproj -target VirtualizationMCPTests -configuration Debug -sdk macosx -quiet` then `xcrun xctest build/Debug/VirtualizationMCPTests.xctest`.
-- A single test runs with: `xcrun xctest -XCTest SuiteClass/testMethod build/Debug/VirtualizationMCPTests.xctest` (space-separated, not `-only-testing`).
+- Tests run with: `xcodebuild build -project Virtualbench.xcodeproj -target VirtualbenchTests -configuration Debug -sdk macosx -quiet` then `xcrun xctest build/Debug/VirtualbenchTests.xctest`.
+- A single test runs with: `xcrun xctest -XCTest SuiteClass/testMethod build/Debug/VirtualbenchTests.xctest` (space-separated, not `-only-testing`).
 - Do **not** try to make schemes testable by hand-writing `.xcscheme`/`.xctestplan` files — Xcode auto-generates schemes that shadow them and xcodebuild reports "not configured for the test action". The `xcrun xctest` path above is the reliable one.
 - Network.framework trap in tests: an `NWListener` **without a `newConnectionHandler` never reaches `.ready`** — always set one before `start()`. Bind test listeners on loopback ports below the ephemeral range; port 0 gives an ephemeral port whose number is *not* reflected in the app's reported address (`127.0.0.1:0`).
 - **Relaunch discipline (stale-instance trap):** the menu-bar app's quit guard refuses to quit while a VM is running, so relaunching via RunProject with a live VM leaves the OLD instance alive holding the VM and the MCP port 7717 while the NEW instance silently fails to bind — two app instances, `start_vm` answers "busy: already running", and the debugger is attached to the wrong one. To replace a running build, always: (1) `stop_vm` over MCP (port 7717) and wait for the VM to stop, (2) `xcode_StopProject` so the old app instance actually quits, (3) RunProject the new build, (4) confirm the MCP server answers before starting any VM. If an instance is already orphaned, stop its VM over its port and have the user quit it (the shell allowlist blocks `kill`).
-- **Archive before done:** work is only declared done once the app **successfully archives** (e.g. `xcodebuild archive -project VirtualizationMCP.xcodeproj -scheme VirtualizationMCP -configuration Release -archivePath build/VirtualizationMCP.xcarchive`) — a Debug build or passing tests alone is not sufficient.
+- **Archive before done:** work is only declared done once the app **successfully archives** (e.g. `xcodebuild archive -project Virtualbench.xcodeproj -scheme Virtualbench -configuration Release -archivePath build/Virtualbench.xcarchive`) — a Debug build or passing tests alone is not sufficient.
 - Always `git commit` after every verified iteration (user asked for frequent commits).
 
 ## Swift concurrency (important)
@@ -83,7 +83,7 @@ making changes; it collects the traps we have actually hit.
 - Add `#Preview` macros for every view; previews build realistic content from
   a temporary library (`previewLibrary()` in `Views/PreviewSupport.swift`),
   never from the user's real one.
-- Previews fail with `UnsupportedProductTypeError` when the **active scheme is the test target** — previews only render under the app scheme (`VirtualizationMCP`). Always check the active scheme before debugging preview errors.
+- Previews fail with `UnsupportedProductTypeError` when the **active scheme is the test target** — previews only render under the app scheme (`Virtualbench`). Always check the active scheme before debugging preview errors.
 
 ## Hygiene
 
