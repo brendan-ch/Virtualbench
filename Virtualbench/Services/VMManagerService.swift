@@ -66,7 +66,14 @@ final class VMManagerService: ObservableObject {
     /// for the caller, which fails if another session already owns the state.
     /// A recovery boot targets recoveryOS instead of the installed volume and
     /// skips post-setup provisioning (recoveryOS answers no SSH).
-    func start(stateID: UUID, sessionID: String? = nil, recoveryBoot: Bool = false) async throws {
+    /// `attachStateDisk` boots another state's stacked boot disk as a
+    /// secondary storage device — the helper-VM path that resizes a stopped
+    /// state's boot disk (the target's own VM cannot repartition its boot
+    /// disk: raw writes are blocked with "Resource busy" while it runs).
+    func start(stateID: UUID,
+               sessionID: String? = nil,
+               recoveryBoot: Bool = false,
+               attachStateDisk: UUID? = nil) async throws {
         guard let state = library.state(withID: stateID) else {
             throw LibraryError.stateNotFound(stateID)
         }
@@ -75,6 +82,26 @@ final class VMManagerService: ObservableObject {
         }
         guard controllers[stateID]?.runState.isActive != true else {
             throw LibraryError.stateBusy(stateID, reason: "already running")
+        }
+        var attachedDiskName: String?
+        var additionalAttachments: [VZStorageDeviceConfiguration] = []
+        if let attachStateDisk {
+            guard attachStateDisk != stateID else {
+                throw LibraryError.stateBusy(stateID, reason: "a state cannot attach its own boot disk")
+            }
+            guard let attachedState = library.state(withID: attachStateDisk) else {
+                throw LibraryError.stateNotFound(attachStateDisk)
+            }
+            guard controllers[attachStateDisk]?.runState.isActive != true else {
+                throw LibraryError.stateBusy(attachStateDisk, reason: "the state to attach is running")
+            }
+            guard let attachedImage = library.image(withID: attachedState.imageID) else {
+                throw LibraryError.imageNotFound(attachedState.imageID)
+            }
+            let attachment = try await VMConfigurationBuilder.makeBootDiskAttachment(
+                image: attachedImage, state: attachedState, store: library)
+            additionalAttachments = [VZVirtioBlockDeviceConfiguration(attachment: attachment)]
+            attachedDiskName = attachedState.name
         }
         guard runningCount < Self.maximumRunningVMs else {
             EventLogService.shared.log(
@@ -104,7 +131,9 @@ final class VMManagerService: ObservableObject {
         controllers[stateID] = controller
         trackRunState(of: controller, for: stateID)
         do {
-            try await controller.start(image: image, state: state, recoveryBoot: recoveryBoot)
+            try await controller.start(image: image, state: state,
+                                       recoveryBoot: recoveryBoot,
+                                       additionalAttachments: additionalAttachments)
             if recoveryBoot {
                 EventLogService.shared.log(
                     "Virtualization",
@@ -113,6 +142,13 @@ final class VMManagerService: ObservableObject {
                     stateID: stateID)
             } else {
                 provisioning.beginProvisioning(stateID: stateID)
+            }
+            if let attachedDiskName {
+                EventLogService.shared.log(
+                    "Virtualization",
+                    "State \u{201C}\(attachedDiskName)\u{201D} was attached as a "
+                        + "secondary disk to state \(stateID.uuidString)",
+                    stateID: stateID)
             }
         } catch {
             // Never leave a lease held by a session whose start failed.

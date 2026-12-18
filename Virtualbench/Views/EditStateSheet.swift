@@ -40,9 +40,10 @@ struct EditStateSheet: View {
                 }
             }
             if !model.isRunning {
-                Text("After growing, the APFS container is expanded automatically "
-                     + "on the next start (this erases the installer's recovery "
-                     + "partition; recovery boots keep working).")
+                Text("After growing, complete the resize over MCP with "
+                     + "complete_base_storage_growth: a helper VM relocates the "
+                     + "recovery partition and expands the container — recovery "
+                     + "boots keep working.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

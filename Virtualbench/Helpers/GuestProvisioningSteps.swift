@@ -61,36 +61,21 @@ enum GuestProvisioningSteps {
             return "the guest's Screen Sharing could not be enabled for remote viewing"
         case "session-hygiene":
             return "the guest console could not be kept unlocked and always-on"
-        case "grow-boot-disk":
-            return "the boot disk's grown space could not be attached to the APFS "
-                + "container; the guest's partition map must be editable (SIP off — "
-                + "see debug_recovery_boot) and the installer's trailing "
-                + "Apple_APFS_Recovery partition is erased in the process (recovery "
-                + "boots keep working without it — verified live). Growing a state "
-                + "before its first boot avoids the operation entirely"
         default:
             return "unknown step \(stepID)"
         }
     }
 
-    static func all(state: VMStateEntity,
-                    publicKey: String,
+    static func all(publicKey: String,
                      guestUsername: String) -> [GuestProvisioningStep] {
-        var steps = [sshKey(publicKey: publicKey),
-                     sudoDropIn(guestUsername: guestUsername),
-                     mountExchange(),
-                     tccCapture(guestUsername: guestUsername),
-                     tccAutomation(guestUsername: guestUsername),
-                     automationMode(),
-                     screenSharing(guestUsername: guestUsername),
-                     sessionHygiene(guestUsername: guestUsername)]
-        // The grown-space completion only exists for states that requested a
-        // base-storage resize; for everything else the step is absent so no
-        // partition surgery is ever run unprompted.
-        if state.baseStorageSizeBytes != nil {
-            steps.append(growBootDisk())
-        }
-        return steps
+        [sshKey(publicKey: publicKey),
+         sudoDropIn(guestUsername: guestUsername),
+         mountExchange(),
+         tccCapture(guestUsername: guestUsername),
+         tccAutomation(guestUsername: guestUsername),
+         automationMode(),
+         screenSharing(guestUsername: guestUsername),
+         sessionHygiene(guestUsername: guestUsername)]
     }
 
     /// The step IDs a given state runs: the base flavor plus the grow step
@@ -384,30 +369,5 @@ enum GuestProvisioningSteps {
                 + "com.apple.screensaver idleTime 2>/dev/null)\" = \"0\" ] "
                 + "&& pmset -g | grep -q \"displaysleep[[:space:]]*0\"",
             failureHint: hint(for: "session-hygiene"))
-    }
-
-    /// Completes a base-storage growth inside the guest. Growing the boot
-    /// disk extends the device, but the installer leaves a trailing
-    /// Apple_APFS_Recovery partition after the APFS container, so the free
-    /// space is stranded: the container cannot grow across it (-69519). The
-    /// command grows the partition map (`repairDisk`, Y-piped for its
-    /// prompt), erases that recovery partition — verified live that VZ
-    /// recovery boots keep working without it — and expands the container
-    /// into the freed space. The probe detects a pending growth as a free
-    /// span above 1 GiB (2,097,152 sectors) on the boot disk, so it is a
-    /// cheap no-op for states whose container already fills the device.
-    /// Command strings verified live on a macOS 27.2 guest with a 96 GiB
-    /// pending growth.
-    static func growBootDisk() -> GuestProvisioningStep {
-        GuestProvisioningStep(
-            id: "grow-boot-disk",
-            requiresElevation: true,
-            command: "printf Y | diskutil repairDisk disk0 && "
-                + "{ diskutil info disk0s3 2>/dev/null | grep -q Apple_APFS_Recovery "
-                + "&& diskutil eraseVolume free free disk0s3 || true; } && "
-                + "diskutil apfs resizeContainer disk0s2 0",
-            check: "gpt show disk0 | awk 'NF == 2 && $2 > 2097152 "
-                + "{found=1} END {exit !found}'",
-            failureHint: hint(for: "grow-boot-disk"))
     }
 }

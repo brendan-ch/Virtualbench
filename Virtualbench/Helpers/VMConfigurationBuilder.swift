@@ -46,7 +46,8 @@ enum VMConfigurationBuilder {
 
     static func build(image: VMImageEntity,
                       state: VMStateEntity,
-                      store: LibraryStore) async throws -> VZVirtualMachineConfiguration {
+                      store: LibraryStore,
+                      additionalAttachments: [VZStorageDeviceConfiguration] = []) async throws -> VZVirtualMachineConfiguration {
         let exchangeURL = store.exchangeDirectory()
 
         // Platform: hardware model comes from the image; machine identity is per state.
@@ -88,6 +89,9 @@ enum VMConfigurationBuilder {
                                                                     readOnly: disk.readOnly)
             storageDevices.append(VZVirtioBlockDeviceConfiguration(attachment: attachment))
         }
+        // Disks attached for helper work (e.g. resizing another state's boot
+        // disk) come after the boot disk and the state's own extra disks.
+        storageDevices.append(contentsOf: additionalAttachments)
         configuration.storageDevices = storageDevices
 
         // Graphics are configured whenever the VM runs, independent of viewers.
@@ -185,7 +189,10 @@ enum VMConfigurationBuilder {
     /// copy-on-write clone of the base disk attached read-write — the same
     /// never-write-the-base architecture, with the clone byte-identical to
     /// its RAW base image.
-    private static func makeBootDiskAttachment(image: VMImageEntity,
+    /// Builds the state's stacked boot disk attachment (base + overlay).
+    /// Used for the state's own boot and, via a helper VM, for attaching
+    /// another state's boot disk as a secondary device.
+    static func makeBootDiskAttachment(image: VMImageEntity,
                                                state: VMStateEntity,
                                                store: LibraryStore) async throws -> VZDiskImageStorageDeviceAttachment {
         let baseDiskURL = try store.imageDiskURL(image.id)
