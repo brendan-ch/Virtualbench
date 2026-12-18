@@ -55,24 +55,30 @@ making changes; it collects the traps we have actually hit.
 - A saved machine state (`.vzvmsave`) is only valid on the exact disk it was saved with; VZ validates the *config*, not disk drift, so a restore over an overlay the guest wrote to after the save silently corrupts the guest (garbage file reads, wedged VM). Therefore: every save records the overlay's signature (size + mtime) in the catalog, and start only restores when the overlay still matches — stale or pre-signature saves are discarded with a warning and the state boots fresh. Suspend-to-disk (`stop_vm(save=true)`) is `pause()` → `saveMachineStateTo(url:)` → destructive `stop()` **without resuming**, freezing the overlay at the snapshot; the menu bar's standalone "Save state" checkpoint does pause → save → `resume()`, so its save is honored only until the guest writes again. Restore sequence: build identical config → check the signature → `restoreMachineStateFrom(url:)` → `resume()`; on restore failure delete the save and boot fresh. `validateSaveRestoreSupport()` at config-build time.
 - `vm.stop` is **destructive** (no clean guest shutdown); graceful is `requestStop()`.
 - A state's boot disk capacity ("base storage") is resizable from Edit State
-  Sheet while the VM is stopped: `configureState` records
-  `baseStorageSizeBytes` (nil = inherit the base image's size) grow-only
-  (never below the base image or the overlay's current size; shrinking would
-  cut off the guest's filesystem) and discards the saved machine state. The
-  overlay grows at next start: DiskImageKit stacks `truncate(blockCount:)`
-  the top layer (the topmost layer determines the stack's size); RAW clone
-  overlays extend in place via file truncate.
-- The grown space needs an in-guest completion: the installer leaves a
-  trailing `Apple_APFS_Recovery` partition that strands the free space
-  (container resize fails with -69519; `diskutil` cannot move partitions,
-  and DiskImageKit has no raw sector I/O for host-side surgery). The
-  `grow-boot-disk` provisioning step — appended only for states with a
-  recorded resize — repairs the partition map, erases that recovery
-  partition, and expands the container. Verified live on macOS 27.2:
-  recovery boots (`startUpFromMacOSRecovery`) keep working without the
-  outer recovery partition. The app library lives in the sandbox container
+  Sheet (or `edit_state base_storage_gib` over MCP) while the VM is stopped:
+  `configureState` records `baseStorageSizeBytes` (nil = inherit the base
+  image's size) grow-only (never below the base image or the overlay's
+  current size; shrinking would cut off the guest's filesystem) and discards
+  the saved machine state. The overlay grows at next start: DiskImageKit
+  stacks `truncate(blockCount:)` the top layer (the topmost layer determines
+  the stack's size); RAW clone overlays extend in place via file truncate.
+- The grown space of an ALREADY-INSTALLED state is stranded: the image's
+  partitioning was fixed at install time and the installer leaves a trailing
+  `Apple_APFS_Recovery` partition the container cannot grow across
+  (`diskutil` -69519, it cannot move partitions). Every relocation route was
+  proven dead: the boot disk refuses raw writes while running ("Resource
+  busy"), the kernel claims the `Apple_APFS_ISC` partition of any attached
+  disk ("Media OS Use Only") so even a helper VM cannot raw-write it, and
+  DiskImageKit has no raw sector I/O through a stack for host-side surgery.
+  **Extra disks are the working way to add storage** to an installed state —
+  and they attach as USB mass storage over XHCI: a second internal virtio
+  disk wedges the guest's boot on a black screen (observed live on macOS
+  27.2), while the same disk over USB boots and behaves like an external
+  drive. Erasing the recovery partition frees the space but kills VZ
+  recovery boots (`startUpFromMacOSRecovery` needs the partition). The app
+  library lives in the sandbox container
   (`~/Library/Containers/com.brendanchen.VirtualizationMCP/…`), not plain
-  Application Support (ENABLE_APP_SANDBOX = YES).
+  Application Support.
 - Editing a state invalidates its saved machine state — always discard the `.vzvmsave` when RAM/CPU/disks change.
 - One stable virtiofs shared directory (Exchange root, tag `vmex`) is mounted into every VM; attach/detach projects by symlink inside it — never copy files, never restart the VM to re-share.
 
