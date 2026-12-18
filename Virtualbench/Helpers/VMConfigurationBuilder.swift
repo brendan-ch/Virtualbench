@@ -46,8 +46,7 @@ enum VMConfigurationBuilder {
 
     static func build(image: VMImageEntity,
                       state: VMStateEntity,
-                      store: LibraryStore,
-                      helperDiskAttachment: VZStorageDeviceAttachment? = nil) async throws -> VZVirtualMachineConfiguration {
+                      store: LibraryStore) async throws -> VZVirtualMachineConfiguration {
         let exchangeURL = store.exchangeDirectory()
 
         // Platform: hardware model comes from the image; machine identity is per state.
@@ -80,23 +79,23 @@ enum VMConfigurationBuilder {
         // Storage: stacked base image (read-only) + per-state overlay (writable),
         // then any extra disks from the state's storage allocation.
         let bootDisk = try await makeBootDiskAttachment(image: image, state: state, store: store)
-        var storageDevices: [VZStorageDeviceConfiguration] = [
+        let storageDevices: [VZStorageDeviceConfiguration] = [
             VZVirtioBlockDeviceConfiguration(attachment: bootDisk)
         ]
+        // Extra disks attach as USB mass storage, not a second virtio disk:
+        // a second internal virtio disk wedges the guest's boot on a black
+        // screen (observed on macOS 27.2), while the same disk over XHCI
+        // boots and behaves like an external drive.
+        var usbDevices: [any VZUSBDeviceConfiguration] = []
         for disk in state.extraDisks {
             let diskURL = store.stateDirectory(state.id).appendingPathComponent(disk.fileName)
             let attachment = try VZDiskImageStorageDeviceAttachment(url: diskURL,
                                                                     readOnly: disk.readOnly)
-            storageDevices.append(VZVirtioBlockDeviceConfiguration(attachment: attachment))
+            usbDevices.append(VZUSBMassStorageDeviceConfiguration(attachment: attachment))
         }
-        // A helper VM receives another state's boot disk as a USB mass
-        // storage device: an external disk is not a firmware boot candidate
-        // (a second internal virtio disk wedges the boot on a black screen)
-        // and tolerates the raw writes the resize surgery needs.
-        if let helperDiskAttachment {
+        if !usbDevices.isEmpty {
             let xhci = VZXHCIControllerConfiguration()
-            xhci.usbDevices = [VZUSBMassStorageDeviceConfiguration(
-                attachment: helperDiskAttachment)]
+            xhci.usbDevices = usbDevices
             configuration.usbControllers = [xhci]
         }
         configuration.storageDevices = storageDevices

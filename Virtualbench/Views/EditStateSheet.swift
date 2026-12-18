@@ -40,10 +40,10 @@ struct EditStateSheet: View {
                 }
             }
             if !model.isRunning {
-                Text("After growing, complete the resize over MCP with "
-                     + "complete_base_storage_growth: a helper VM relocates the "
-                     + "recovery partition and expands the container — recovery "
-                     + "boots keep working.")
+                Text("Base storage cannot be shrunk. The boot disk's partitioning is "
+                     + "fixed when the image's macOS was installed, so grown space is "
+                     + "usually stranded on installed states — prefer an extra disk "
+                     + "for additional storage.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

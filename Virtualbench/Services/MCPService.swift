@@ -135,7 +135,6 @@ final class MCPService {
         case .listStates: return textContent(try runListStates())
         case .createState: return textContent(try runCreateState(arguments))
         case .editState: return textContent(try runEditState(arguments))
-        case .completeGrowth: return textContent(try await runCompleteGrowth(arguments))
         case .duplicateState: return textContent(try runDuplicateState(arguments))
         case .deleteState: return textContent(try runDeleteState(arguments))
         case .startVM: return textContent(try await runStartVM(arguments))
@@ -820,178 +819,6 @@ final class MCPService {
 
     // MARK: - Recovery boot
 
-    /// Completes a pending base-storage growth for a stopped state: boots a
-    /// helper VM with the target's stacked boot disk attached as a secondary
-    /// device, relocates the trailing Apple_APFS_Recovery partition to the
-    /// end of the disk, and grows the APFS container into the freed space.
-    /// The target's own VM cannot do this (its boot disk refuses raw writes
-    /// while mounted, and diskutil cannot move partitions) — from the helper
-    /// the disk is a plain secondary device and everything is standard
-    /// diskutil/gpt. Writes land in the target's overlay layer, leaving the
-    /// shared base image untouched.
-    private func runCompleteGrowth(_ arguments: [String: JSONValue]) async throws -> String {
-        let stateID = try uuidArgument(arguments["state_id"])
-        guard let target = library.state(withID: stateID) else {
-            throw LibraryError.stateNotFound(stateID)
-        }
-        guard !vmManager.runState(for: stateID).isActive else {
-            throw LibraryError.stateBusy(stateID, reason: "the state to resize is running")
-        }
-        guard target.baseStorageSizeBytes != nil else {
-            throw LibraryError.io("State \u{201C}\(target.name)\u{201D} has no base-storage "
-                                  + "resize recorded; set one with edit_state (base_storage_gib) first.")
-        }
-        let helperID: UUID
-        if let explicit = arguments["helper_state_id"]?.stringValue {
-            guard let uuid = UUID(uuidString: explicit) else {
-                throw LibraryError.io("helper_state_id must be a valid UUID (see list_states).")
-            }
-            helperID = uuid
-        } else if let candidate = library.library.states.first(where: {
-            $0.id != stateID && !vmManager.runState(for: $0.id).isActive && $0.extraDisks.isEmpty
-        }) {
-            helperID = candidate.id
-        } else {
-            throw LibraryError.io("No stopped state without extra disks is available as the "
-                                  + "resize helper; stop another state and pass helper_state_id.")
-        }
-        guard helperID != stateID else {
-            throw LibraryError.stateBusy(stateID, reason: "the helper cannot be the state being resized")
-        }
-        guard let helper = library.state(withID: helperID) else {
-            throw LibraryError.stateNotFound(helperID)
-        }
-        guard !vmManager.runState(for: helperID).isActive else {
-            throw LibraryError.stateBusy(helperID, reason: "the helper state is already running")
-        }
-        guard helper.extraDisks.isEmpty else {
-            throw LibraryError.stateBusy(helperID, reason: "the helper state has extra "
-                + "disks; the attached boot disk must be the only external one")
-        }
-
-        try await vmManager.start(stateID: helperID, attachStateDisk: stateID)
-        do {
-            try await waitForHelperSSH(helper)
-            let targetDisk = try await findAttachedDisk(helper)
-            let showDisk = try await helperCommand(helper, "gpt show \(targetDisk)")
-            guard BaseStorageSurgery.hasPendingGrowth(showDisk.stdout) else {
-                try await vmManager.forceStop(stateID: helperID)
-                return "State \u{201C}\(target.name)\u{201D} has no pending growth on its "
-                    + "boot disk; nothing was changed. Attached disk report: "
-                    + (showDisk.stdout.isEmpty
-                        ? "empty (exit \(showDisk.exitCode), "
-                          + (showDisk.stderr.isEmpty ? "no stderr" : "stderr: " + showDisk.stderr) + ")"
-                        : showDisk.stdout)
-            }
-            guard let plan = BaseStorageSurgery.plan(fromGPTShow: showDisk.stdout) else {
-                try await vmManager.forceStop(stateID: helperID)
-                throw LibraryError.io("The boot disk layout is not the expected GPT + APFS "
-                                      + "+ recovery shape; no changes were made. gpt output:\n"
-                                      + showDisk.stdout + showDisk.stderr)
-            }
-            let result = try await helperCommand(
-                helper, BaseStorageSurgery.relocationScript(plan: plan, disk: targetDisk))
-            guard result.exitCode == 0 else {
-                let diagnostics = try? await helperCommand(helper, """
-                    diskutil unmountDisk force /dev/\(targetDisk)
-                    echo ---MOUNT---
-                    mount
-                    echo ---OPEN---
-                    lsof /dev/\(targetDisk) 2>/dev/null | head -8
-                    echo ---WRITE-PROBE---
-                    dd if=/dev/zero of=/dev/\(targetDisk) bs=512 seek=150000000 count=1 2>&1
-                    echo ---GPT-PROBE---
-                    gpt show /dev/\(targetDisk) 2>&1 | head -3
-                    """)
-                try await vmManager.forceStop(stateID: helperID)
-                throw LibraryError.io("The resize surgery failed: "
-                                      + (result.stderr.isEmpty
-                                          ? "exit \(result.exitCode)" : result.stderr)
-                                      + "\n\nHelper state: \(diagnostics.map { $0.stdout + $0.stderr } ?? "unavailable")")
-            }
-            _ = try? await helperCommand(helper,
-                                         "diskutil unmountDisk force /dev/\(targetDisk)")
-            let after = try await helperCommand(helper, "gpt show \(targetDisk)")
-            guard let afterPlan = BaseStorageSurgery.plan(fromGPTShow: after.stdout),
-                  afterPlan.recoveryIndex != plan.recoveryIndex,
-                  !BaseStorageSurgery.hasPendingGrowth(after.stdout) else {
-                throw LibraryError.io("The partition map does not show the expected result "
-                                      + "after the resize; inspect the guest before rebooting.")
-            }
-            try await vmManager.forceStop(stateID: helperID)
-            EventLogService.shared.log("MCP",
-                                "Base storage growth completed for state \(stateID): recovery "
-                                    + "partition relocated to sector \(afterPlan.newStartSector), "
-                                    + "APFS container expanded",
-                                stateID: stateID)
-            return "State \u{201C}\(target.name)\u{201D}: the recovery partition was relocated "
-                + "to the end of the boot disk and the APFS container now fills the grown "
-                + "device. Recovery boots keep working. The next start sees the full capacity."
-        } catch {
-            try? await vmManager.forceStop(stateID: helperID)
-            throw error
-        }
-    }
-
-    /// Locates the attached boot disk in the helper guest: the external disk
-    /// (USB) whose partition map has a pending growth. Hardcoding a device
-    /// number does not work — macOS numbers external USB disks unpredictably
-    /// (observed disk6 with the helper's own iSC/container/recovery at
-    /// disk1–disk3). Each candidate is force-unmounted first: the helper's
-    /// macOS auto-mounts the foreign container, and whole-disk raw access
-    /// needs those volumes gone.
-    private func findAttachedDisk(_ helper: VMStateEntity) async throws -> String {
-        let listing = try await helperCommand(helper, "diskutil list")
-        let candidates = BaseStorageSurgery.externalDisks(fromDiskutilList: listing.stdout)
-        guard !candidates.isEmpty else {
-            throw LibraryError.io("No external disk is visible in the helper guest; the "
-                                  + "state's boot disk did not attach.")
-        }
-        for candidate in candidates {
-            _ = try? await helperCommand(helper,
-                                         "diskutil unmountDisk force /dev/\(candidate)")
-            let show = try await helperCommand(helper, "gpt show \(candidate)")
-            if BaseStorageSurgery.hasPendingGrowth(show.stdout) {
-                return candidate
-            }
-        }
-        throw LibraryError.io("None of the helper's external disks "
-                              + "(\(candidates.joined(separator: ", "))) has a pending "
-                              + "base-storage growth.")
-    }
-
-    /// Polls the helper guest's SSH until it answers (macOS boot plus first
-    /// provisioning can take minutes).
-    private func waitForHelperSSH(_ helper: VMStateEntity) async throws {
-        let keys = try sshKeys.ensureKeyMaterial(password: nil)
-        let managedPassword = try? library.guestCredentials.password()
-        let deadline = Date().addingTimeInterval(300)
-        while Date() < deadline {
-            do {
-                let result = try await GuestSSH.runElevatedCommand(
-                    state: helper, user: GuestCredentialsStore.guestUsername,
-                    command: "true", host: nil, password: nil, elevated: false,
-                    managedPassword: managedPassword, timeoutSeconds: 15, keys: keys)
-                if result.exitCode == 0 { return }
-            } catch {}
-            try await Task.sleep(for: .seconds(5))
-        }
-        throw LibraryError.io("The resize helper's guest SSH did not become reachable "
-                              + "within 5 minutes.")
-    }
-
-    private func helperCommand(_ helper: VMStateEntity,
-                               _ command: String) async throws -> GuestSSHResult {
-        let keys = try sshKeys.ensureKeyMaterial(password: nil)
-        let managedPassword = try? library.guestCredentials.password()
-        return try await GuestSSH.runElevatedCommand(
-            state: helper, user: GuestCredentialsStore.guestUsername,
-            command: command, host: nil, password: nil, elevated: true,
-            managedPassword: managedPassword, timeoutSeconds: 600, keys: keys)
-    }
-
-    // MARK: - Recovery boot
-
     /// Boots a stopped state into macOS Recovery — the temporary debug
     /// affordance for the SIP-off flow. A human then types `csrutil
     /// disable` with the managed credentials into the recovery Terminal
@@ -1038,8 +865,7 @@ enum MCPTool {
     /// Explicit list: protocol-derived `allCases` synthesis is unreliable under
     /// MainActor default isolation.
     static var all: [MCPTool] {
-        [.listImages, .listStates, .createState, .editState, .completeGrowth,
-         .duplicateState, .deleteState,
+        [.listImages, .listStates, .createState, .editState, .duplicateState, .deleteState,
          .startVM, .stopVM,
          .attachProject, .detachProject, .listProjects,
          .sshRun, .sshInfo, .vmIP, .screenshot, .readLog, .provisioningStatus,
@@ -1050,7 +876,6 @@ enum MCPTool {
     case listStates
     case createState
     case editState
-    case completeGrowth
     case duplicateState
     case deleteState
     case startVM
@@ -1076,7 +901,6 @@ enum MCPTool {
         case .listStates: return "list_states"
         case .createState: return "create_state"
         case .editState: return "edit_state"
-        case .completeGrowth: return "complete_base_storage_growth"
         case .duplicateState: return "duplicate_state"
         case .deleteState: return "delete_state"
         case .startVM: return "start_vm"
@@ -1111,18 +935,12 @@ enum MCPTool {
                    + "overlay is created on first start. Returns the new state's JSON."
         case .editState:
             return "Edit a VM state: rename it (name), set its notes, or adjust its base "
-                   + "storage (base_storage_gib — grow-only, only while the VM is stopped; "
-                   + "the grown space is stranded behind the recovery partition until "
-                   + "complete_base_storage_growth runs). Returns the updated state's JSON."
-        case .completeGrowth:
-            return "Complete a pending base-storage growth for a stopped VM state: boots a "
-                   + "helper VM with the state's boot disk attached as a secondary device, "
-                   + "relocates the trailing Apple_APFS_Recovery partition to the end of the "
-                   + "disk (recovery boots keep working — the partition is moved, not erased), "
-                   + "and grows the APFS container into the freed space. Pass state_id; "
-                   + "helper_state_id optionally names the helper (default: any other stopped "
-                   + "state without extra disks). The state must have a resize recorded via "
-                   + "edit_state base_storage_gib. The helper is force-stopped afterwards."
+                   + "storage (base_storage_gib — grow-only, only while the VM is stopped). "
+                   + "Caveat: the boot disk's partitioning is fixed when the image's macOS "
+                   + "was installed, so on most images the grown space stays stranded behind "
+                   + "the recovery partition and cannot be attached to the guest's APFS "
+                   + "container; attach an extra disk instead when the guest needs more "
+                   + "storage. Returns the updated state's JSON."
         case .duplicateState:
             return "Duplicate a VM state as a full clone for safekeeping: the copy keeps the "
                    + "source's disk contents (everything the guest wrote), machine identity, "
@@ -1194,12 +1012,7 @@ enum MCPTool {
             properties["notes"] = .object(["type": .string("string"),
                                            "description": .string("New notes text.")])
             properties["base_storage_gib"] = .object(["type": .string("number"),
-                                                      "description": .string("Boot disk capacity in GiB (grow-only; VM must be stopped).")])
-            required = [.string("state_id")]
-        case .completeGrowth:
-            properties["state_id"] = .object(["type": .string("string")])
-            properties["helper_state_id"] = .object(["type": .string("string"),
-                                                     "description": .string("State to run the resize from (default: any other stopped state without extra disks).")])
+                                                      "description": .string("Boot disk capacity in GiB (grow-only; VM must be stopped). The space is usually stranded on installed states — prefer extra disks.")])
             required = [.string("state_id")]
         case .duplicateState:
             properties["state_id"] = .object(["type": .string("string")])

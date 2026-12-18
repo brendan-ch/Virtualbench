@@ -52,10 +52,7 @@ final class VMControllerService: NSObject {
     /// (falling back to a fresh boot if restore fails, per Apple's sample).
     /// A recovery boot always boots fresh — restoring would ignore the
     /// recoveryOS request — and targets recoveryOS instead of the volume.
-    func start(image: VMImageEntity,
-               state: VMStateEntity,
-               recoveryBoot: Bool = false,
-               helperDiskAttachment: VZStorageDeviceAttachment? = nil) async throws {
+    func start(image: VMImageEntity, state: VMStateEntity, recoveryBoot: Bool = false) async throws {
         guard !runState.isActive else {
             throw LibraryError.stateBusy(state.id, reason: "VM is already running or transitioning")
         }
@@ -67,15 +64,13 @@ final class VMControllerService: NSObject {
                 + (state.savedStateFileName == nil
                     ? "no saved machine state"
                     : "saved machine state present")
-                + (recoveryBoot ? ", macOS Recovery" : "")
-                + (helperDiskAttachment == nil ? "" : ", 1 helper disk attached"),
+                + (recoveryBoot ? ", macOS Recovery" : ""),
             stateID: state.id)
         runState = .starting
         do {
             let configuration = try await VMConfigurationBuilder.build(image: image,
                                                                        state: state,
-                                                                       store: store!,
-                                                                       helperDiskAttachment: helperDiskAttachment)
+                                                                       store: store!)
             let machine = VZVirtualMachine(configuration: configuration)
             machine.delegate = self
             self.machine = machine
