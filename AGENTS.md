@@ -61,8 +61,18 @@ making changes; it collects the traps we have actually hit.
   cut off the guest's filesystem) and discards the saved machine state. The
   overlay grows at next start: DiskImageKit stacks `truncate(blockCount:)`
   the top layer (the topmost layer determines the stack's size); RAW clone
-  overlays extend in place via file truncate. The guest must expand its APFS
-  container to use the added space.
+  overlays extend in place via file truncate.
+- The grown space needs an in-guest completion: the installer leaves a
+  trailing `Apple_APFS_Recovery` partition that strands the free space
+  (container resize fails with -69519; `diskutil` cannot move partitions,
+  and DiskImageKit has no raw sector I/O for host-side surgery). The
+  `grow-boot-disk` provisioning step — appended only for states with a
+  recorded resize — repairs the partition map, erases that recovery
+  partition, and expands the container. Verified live on macOS 27.2:
+  recovery boots (`startUpFromMacOSRecovery`) keep working without the
+  outer recovery partition. The app library lives in the sandbox container
+  (`~/Library/Containers/com.brendanchen.VirtualizationMCP/…`), not plain
+  Application Support (ENABLE_APP_SANDBOX = YES).
 - Editing a state invalidates its saved machine state — always discard the `.vzvmsave` when RAM/CPU/disks change.
 - One stable virtiofs shared directory (Exchange root, tag `vmex`) is mounted into every VM; attach/detach projects by symlink inside it — never copy files, never restart the VM to re-share.
 

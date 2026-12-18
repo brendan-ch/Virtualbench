@@ -40,8 +40,9 @@ struct EditStateSheet: View {
                 }
             }
             if !model.isRunning {
-                Text("Base storage cannot be shrunk. After growing, expand the "
-                     + "APFS container inside the guest to use the added space.")
+                Text("After growing, the APFS container is expanded automatically "
+                     + "on the next start (this erases the installer's recovery "
+                     + "partition; recovery boots keep working).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
