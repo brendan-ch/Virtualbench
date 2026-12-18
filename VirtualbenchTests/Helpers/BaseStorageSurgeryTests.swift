@@ -97,13 +97,22 @@ final class BaseStorageSurgeryTests: XCTestCase {
     func testRelocationScriptUsesParsedGeometry() throws {
         let plan = try XCTUnwrap(BaseStorageSurgery.plan(fromGPTShow: Self.pendingOutput))
         let script = BaseStorageSurgery.relocationScript(plan: plan, disk: "disk1")
-        XCTAssertEqual(script,
-                       "diskutil unmountDisk /dev/disk1 2>/dev/null; "
-                       + "dd if=/dev/disk1s3 of=/dev/disk1 bs=512 seek=190840879 "
-                       + "&& gpt add -t \(BaseStorageSurgery.recoveryTypeGUID) "
-                       + "-b 190840879 -s 10485680 disk1 && "
-                       + "gpt remove -i 3 disk1 && "
-                       + "diskutil apfs resizeContainer /dev/disk1s2 0")
+        XCTAssertTrue(script.contains("pkill -9 mds"))
+        XCTAssertTrue(script.contains("diskutil unmountDisk force /dev/disk1"))
+        XCTAssertTrue(script.contains(
+            "dd if=/dev/disk1s3 of=/var/tmp/recovery-relocate.img"))
+        XCTAssertTrue(script.contains(
+            "dd if=/var/tmp/recovery-relocate.img of=/dev/disk1 bs=512 seek=190840879"))
+        XCTAssertTrue(script.contains(
+            "gpt add -t \(BaseStorageSurgery.recoveryTypeGUID) -b 190840879 -s 10485680 disk1"))
+        XCTAssertTrue(script.contains("gpt remove -i 3 disk1"))
+        XCTAssertTrue(script.contains("diskutil apfs resizeContainer /dev/disk1s2 0"))
+        // The whole-disk write must not race the auto-remount: unmount runs
+        // again immediately before it.
+        let writeIndex = try XCTUnwrap(script.range(of: "of=/dev/disk1 bs=512")).lowerBound
+        let lastUnmount = try XCTUnwrap(script.range(
+            of: "diskutil unmountDisk force /dev/disk1", options: .backwards)).lowerBound
+        XCTAssertTrue(lastUnmount < writeIndex)
     }
 
     func testPendingCheckCommand() {

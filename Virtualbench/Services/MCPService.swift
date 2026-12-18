@@ -892,9 +892,22 @@ final class MCPService {
             let result = try await helperCommand(
                 helper, BaseStorageSurgery.relocationScript(plan: plan, disk: targetDisk))
             guard result.exitCode == 0 else {
+                let diagnostics = try? await helperCommand(helper, """
+                    diskutil unmountDisk force /dev/\(targetDisk)
+                    echo ---MOUNT---
+                    mount
+                    echo ---OPEN---
+                    lsof /dev/\(targetDisk) 2>/dev/null | head -8
+                    echo ---WRITE-PROBE---
+                    dd if=/dev/zero of=/dev/\(targetDisk) bs=512 seek=150000000 count=1 2>&1
+                    echo ---GPT-PROBE---
+                    gpt show /dev/\(targetDisk) 2>&1 | head -3
+                    """)
+                try await vmManager.forceStop(stateID: helperID)
                 throw LibraryError.io("The resize surgery failed: "
                                       + (result.stderr.isEmpty
-                                          ? "exit \(result.exitCode)" : result.stderr))
+                                          ? "exit \(result.exitCode)" : result.stderr)
+                                      + "\n\nHelper state: \(diagnostics.map { $0.stdout + $0.stderr } ?? "unavailable")")
             }
             _ = try? await helperCommand(helper,
                                          "diskutil unmountDisk force /dev/\(targetDisk)")

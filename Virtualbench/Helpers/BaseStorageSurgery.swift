@@ -113,16 +113,26 @@ enum BaseStorageSurgery {
     /// Copies the recovery partition to the end of the disk, re-points the
     /// GPT (new entry first — a crash before `remove` leaves both entries
     /// valid; a crash after leaves the copy unused — both recoverable),
-    /// then grows the APFS container into the freed span. The disk is
-    /// unmounted first: the guest may auto-mount a foreign container, and
-    /// the surgery needs the raw device quiet. Verified live on a macOS
-    /// 27.2 guest.
+    /// then grows the APFS container into the freed span. Order matters at
+    /// every step, learned live: (1) the helper's macOS auto-mounts the
+    /// foreign container and Spotlight holds files open on it, which keeps
+    /// a forced unmount failing — mds is killed and the unmount retried;
+    /// (2) the copy goes through a temp file because macOS refuses a
+    /// whole-disk write open while any leaf partition of that disk is open
+    /// — including dd's own input; (3) the container is unmounted again
+    /// right before the whole-disk write, because diskarbitrationd can
+    /// re-mount the container during the (slow) first copy.
     static func relocationScript(plan: Plan, disk: String) -> String {
         let apfsStore = "/dev/\(disk)s\(plan.apfsIndex)"
         let recoveryStore = "/dev/\(disk)s\(plan.recoveryIndex)"
-        return "diskutil unmountDisk /dev/\(disk) 2>/dev/null; "
-            + "dd if=\(recoveryStore) of=/dev/\(disk) bs=512 "
-            + "seek=\(plan.newStartSector) && "
+        let clearMounts = "pkill -9 mds 2>/dev/null; pkill -9 mds_stores 2>/dev/null; "
+            + "for i in 1 2 3 4 5; do diskutil unmountDisk force /dev/\(disk) "
+            + "2>/dev/null && break; sleep 2; done; "
+        return clearMounts
+            + "dd if=\(recoveryStore) of=/var/tmp/recovery-relocate.img bs=1048576 && "
+            + clearMounts
+            + "dd if=/var/tmp/recovery-relocate.img of=/dev/\(disk) bs=512 "
+            + "seek=\(plan.newStartSector) && rm /var/tmp/recovery-relocate.img && "
             + "gpt add -t \(recoveryTypeGUID) -b \(plan.newStartSector) "
             + "-s \(plan.recoverySizeSectors) \(disk) && "
             + "gpt remove -i \(plan.recoveryIndex) \(disk) && "
