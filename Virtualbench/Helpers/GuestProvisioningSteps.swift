@@ -78,14 +78,6 @@ enum GuestProvisioningSteps {
          sessionHygiene(guestUsername: guestUsername)]
     }
 
-    /// The step IDs a given state runs: the base flavor plus the grow step
-    /// for states that requested a base-storage resize (see `all`).
-    static func ids(for state: VMStateEntity) -> [String] {
-        var ids = allIDs
-        if state.baseStorageSizeBytes != nil { ids.append("grow-boot-disk") }
-        return ids
-    }
-
     /// Installs the app's public key into the guest agent account so every
     /// later connection runs on key auth. Runs unprivileged; the account's
     /// password answers the first connection.
