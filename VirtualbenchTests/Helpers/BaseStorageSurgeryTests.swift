@@ -56,12 +56,30 @@ final class BaseStorageSurgeryTests: XCTestCase {
         XCTAssertNil(BaseStorageSurgery.plan(fromGPTShow: noRecovery))
     }
 
-    func testPlanReturnsNilWithoutBackupGPT() {
-        let noBackup = Self.pendingOutput
-            .split(separator: "\n")
-            .filter { !$0.contains("Sec GPT") }
-            .joined(separator: "\n")
-        XCTAssertNil(BaseStorageSurgery.plan(fromGPTShow: noBackup))
+    /// The live pending output of a grown device: the backup GPT rows are
+    /// absent (nothing relocated them yet) and the free span runs to the
+    /// device end.
+    private static let pendingWithoutBackupGPT = """
+          0          1         PMBR
+          1          1         Pri GPT header
+          2         32         Pri GPT table
+         34          6
+         40    1024000      1  GPT part - 69646961-6700-11AA-AA11-00306543ECAC
+    1024040  122707968      2  GPT part - 7C3457EF-0000-11AA-AA11-00306543ECAC
+    123732008   10485680      3  GPT part - 52637672-7900-11AA-AA11-00306543ECAC
+    134217688   67108904
+    """
+
+    func testPlanParsesPendingLayoutWithoutBackupGPT() throws {
+        let plan = try XCTUnwrap(BaseStorageSurgery.plan(
+            fromGPTShow: Self.pendingWithoutBackupGPT))
+        XCTAssertEqual(plan.recoveryIndex, 3)
+        XCTAssertEqual(plan.newStartSector, 190_840_879)
+    }
+
+    func testPlanReturnsNilWithoutRecoveryAndWithoutFreeSpan() {
+        let bare = "201326591         32         Sec GPT table"
+        XCTAssertNil(BaseStorageSurgery.plan(fromGPTShow: bare))
     }
 
     func testPendingDetection() {

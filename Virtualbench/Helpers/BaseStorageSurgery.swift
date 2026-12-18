@@ -29,11 +29,15 @@ enum BaseStorageSurgery {
 
     /// Parses `gpt show <disk>` output (512-byte sectors). Returns nil when
     /// the layout does not match the expected shape (no recovery partition,
-    /// no backup GPT table, or unparseable rows).
+    /// or unparseable rows). A grown device may lack the backup GPT rows
+    /// entirely — nothing relocated them yet — in which case the last free
+    /// span runs to the device end and the new partition leaves room for a
+    /// backup GPT (32 table sectors + 1 header) below it.
     static func plan(fromGPTShow output: String) -> Plan? {
         var recovery: (index: Int, size: Int64)?
         var apfsIndex: Int?
         var backupGPTStart: Int64?
+        var freeEnd: Int64?
         for line in output.split(separator: "\n") {
             let fields = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
             guard fields.count >= 2,
@@ -50,10 +54,19 @@ enum BaseStorageSurgery {
             } else if fields.count >= 5, fields[2] == "Sec", fields[3] == "GPT",
                       fields[4] == "table" {
                 backupGPTStart = start
+            } else if fields.count == 2 {
+                freeEnd = max(freeEnd ?? 0, start + size)
             }
         }
-        guard let recovery, let apfsIndex, let backupGPTStart else { return nil }
-        let newStart = backupGPTStart - recovery.size
+        guard let recovery, let apfsIndex else { return nil }
+        let newStart: Int64
+        if let backupGPTStart {
+            newStart = backupGPTStart - recovery.size
+        } else if let freeEnd {
+            newStart = freeEnd - 33 - recovery.size
+        } else {
+            return nil
+        }
         guard newStart > 0 else { return nil }
         return Plan(recoveryIndex: recovery.index,
                     recoverySizeSectors: recovery.size,

@@ -884,8 +884,10 @@ final class MCPService {
                         : showDisk.stdout)
             }
             guard let plan = BaseStorageSurgery.plan(fromGPTShow: showDisk.stdout) else {
+                try await vmManager.forceStop(stateID: helperID)
                 throw LibraryError.io("The boot disk layout is not the expected GPT + APFS "
-                                      + "+ recovery shape; no changes were made.")
+                                      + "+ recovery shape; no changes were made. gpt output:\n"
+                                      + showDisk.stdout + showDisk.stderr)
             }
             let result = try await helperCommand(
                 helper, BaseStorageSurgery.relocationScript(plan: plan, disk: targetDisk))
@@ -894,6 +896,8 @@ final class MCPService {
                                       + (result.stderr.isEmpty
                                           ? "exit \(result.exitCode)" : result.stderr))
             }
+            _ = try? await helperCommand(helper,
+                                         "diskutil unmountDisk force /dev/\(targetDisk)")
             let after = try await helperCommand(helper, "gpt show \(targetDisk)")
             guard let afterPlan = BaseStorageSurgery.plan(fromGPTShow: after.stdout),
                   afterPlan.recoveryIndex != plan.recoveryIndex,
@@ -920,7 +924,9 @@ final class MCPService {
     /// (USB) whose partition map has a pending growth. Hardcoding a device
     /// number does not work — macOS numbers external USB disks unpredictably
     /// (observed disk6 with the helper's own iSC/container/recovery at
-    /// disk1–disk3).
+    /// disk1–disk3). Each candidate is force-unmounted first: the helper's
+    /// macOS auto-mounts the foreign container, and whole-disk raw access
+    /// needs those volumes gone.
     private func findAttachedDisk(_ helper: VMStateEntity) async throws -> String {
         let listing = try await helperCommand(helper, "diskutil list")
         let candidates = BaseStorageSurgery.externalDisks(fromDiskutilList: listing.stdout)
@@ -929,6 +935,8 @@ final class MCPService {
                                   + "state's boot disk did not attach.")
         }
         for candidate in candidates {
+            _ = try? await helperCommand(helper,
+                                         "diskutil unmountDisk force /dev/\(candidate)")
             let show = try await helperCommand(helper, "gpt show \(candidate)")
             if BaseStorageSurgery.hasPendingGrowth(show.stdout) {
                 return candidate
