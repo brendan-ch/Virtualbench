@@ -79,14 +79,24 @@ enum VMConfigurationBuilder {
         // Storage: stacked base image (read-only) + per-state overlay (writable),
         // then any extra disks from the state's storage allocation.
         let bootDisk = try await makeBootDiskAttachment(image: image, state: state, store: store)
-        var storageDevices: [VZStorageDeviceConfiguration] = [
+        let storageDevices: [VZStorageDeviceConfiguration] = [
             VZVirtioBlockDeviceConfiguration(attachment: bootDisk)
         ]
+        // Extra disks attach as USB mass storage, not a second virtio disk:
+        // a second internal virtio disk wedges the guest's boot on a black
+        // screen (observed live on macOS 27.2), while the same disk over
+        // XHCI boots and behaves like an external drive.
+        var usbDevices: [any VZUSBDeviceConfiguration] = []
         for disk in state.extraDisks {
             let diskURL = store.stateDirectory(state.id).appendingPathComponent(disk.fileName)
             let attachment = try VZDiskImageStorageDeviceAttachment(url: diskURL,
                                                                     readOnly: disk.readOnly)
-            storageDevices.append(VZVirtioBlockDeviceConfiguration(attachment: attachment))
+            usbDevices.append(VZUSBMassStorageDeviceConfiguration(attachment: attachment))
+        }
+        if !usbDevices.isEmpty {
+            let xhci = VZXHCIControllerConfiguration()
+            xhci.usbDevices = usbDevices
+            configuration.usbControllers = [xhci]
         }
         configuration.storageDevices = storageDevices
 
@@ -253,9 +263,10 @@ enum VMConfigurationBuilder {
     /// carry a "shdw" header that VZ would expose to the guest as block 0 of
     /// the disk. The clone fallback therefore rejects a "shdw" base or
     /// overlay — a base in that format can never boot on this path, and an
-    /// overlay with it was written by a DiskImageKit build — plus a size
-    /// mismatch with the base, which means the overlay does not belong to
-    /// this image.
+    /// overlay with it was written by a DiskImageKit build — plus an overlay
+    /// smaller than the base, which means it does not belong to this image.
+    /// A larger overlay is tolerated so states resized by earlier builds
+    /// keep booting.
     nonisolated static func validateRawOverlayPair(baseDiskURL: URL,
                                                    overlayURL: URL,
                                                    stateID: UUID) throws {
@@ -267,10 +278,10 @@ enum VMConfigurationBuilder {
         }
         let overlaySize = try logicalFileSize(overlayURL)
         let baseSize = try logicalFileSize(baseDiskURL)
-        guard overlaySize == baseSize else {
+        guard overlaySize >= baseSize else {
             throw VMConfigurationError.incompatibleOverlay(
                 stateID,
-                underlying: "the overlay size \(overlaySize) does not match the "
+                underlying: "the overlay size \(overlaySize) is smaller than the "
                     + "base image size \(baseSize); reset the state")
         }
     }
