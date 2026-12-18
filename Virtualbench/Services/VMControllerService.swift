@@ -55,7 +55,7 @@ final class VMControllerService: NSObject {
     func start(image: VMImageEntity,
                state: VMStateEntity,
                recoveryBoot: Bool = false,
-               additionalAttachments: [VZStorageDeviceConfiguration] = []) async throws {
+               helperDiskAttachment: VZStorageDeviceAttachment? = nil) async throws {
         guard !runState.isActive else {
             throw LibraryError.stateBusy(state.id, reason: "VM is already running or transitioning")
         }
@@ -68,14 +68,14 @@ final class VMControllerService: NSObject {
                     ? "no saved machine state"
                     : "saved machine state present")
                 + (recoveryBoot ? ", macOS Recovery" : "")
-                + (additionalAttachments.isEmpty ? "" : ", \(additionalAttachments.count) attached disk(s)"),
+                + (helperDiskAttachment == nil ? "" : ", 1 helper disk attached"),
             stateID: state.id)
         runState = .starting
         do {
             let configuration = try await VMConfigurationBuilder.build(image: image,
                                                                        state: state,
                                                                        store: store!,
-                                                                       additionalAttachments: additionalAttachments)
+                                                                       helperDiskAttachment: helperDiskAttachment)
             let machine = VZVirtualMachine(configuration: configuration)
             machine.delegate = self
             self.machine = machine

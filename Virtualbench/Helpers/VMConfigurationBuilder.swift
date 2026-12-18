@@ -47,7 +47,7 @@ enum VMConfigurationBuilder {
     static func build(image: VMImageEntity,
                       state: VMStateEntity,
                       store: LibraryStore,
-                      additionalAttachments: [VZStorageDeviceConfiguration] = []) async throws -> VZVirtualMachineConfiguration {
+                      helperDiskAttachment: VZStorageDeviceAttachment? = nil) async throws -> VZVirtualMachineConfiguration {
         let exchangeURL = store.exchangeDirectory()
 
         // Platform: hardware model comes from the image; machine identity is per state.
@@ -89,9 +89,16 @@ enum VMConfigurationBuilder {
                                                                     readOnly: disk.readOnly)
             storageDevices.append(VZVirtioBlockDeviceConfiguration(attachment: attachment))
         }
-        // Disks attached for helper work (e.g. resizing another state's boot
-        // disk) come after the boot disk and the state's own extra disks.
-        storageDevices.append(contentsOf: additionalAttachments)
+        // A helper VM receives another state's boot disk as a USB mass
+        // storage device: an external disk is not a firmware boot candidate
+        // (a second internal virtio disk wedges the boot on a black screen)
+        // and tolerates the raw writes the resize surgery needs.
+        if let helperDiskAttachment {
+            let xhci = VZXHCIControllerConfiguration()
+            xhci.usbDevices = [VZUSBMassStorageDeviceConfiguration(
+                attachment: helperDiskAttachment)]
+            configuration.usbControllers = [xhci]
+        }
         configuration.storageDevices = storageDevices
 
         // Graphics are configured whenever the VM runs, independent of viewers.

@@ -74,6 +74,22 @@ enum BaseStorageSurgery {
         return false
     }
 
+    /// The disk identifiers reported as external by `diskutil list` — the
+    /// attached helper disk lives there (internal = the helper's own boot
+    /// disk; the external USB disk is also not a firmware boot candidate,
+    /// which is exactly why the attachment uses USB).
+    static func externalDisks(fromDiskutilList output: String) -> [String] {
+        var disks: [String] = []
+        for line in output.split(separator: "\n") {
+            guard let range = line.range(of: "/dev/disk") else { continue }
+            let trimmed = line[range.lowerBound...]
+            let fields = trimmed.split(separator: " ", omittingEmptySubsequences: true)
+            guard fields.count >= 2, fields[1].contains("external") else { continue }
+            disks.append(String(fields[0].dropFirst("/dev/".count)))
+        }
+        return disks
+    }
+
     /// The shell probe for a pending growth: exits 0 while free space above
     /// 1 GiB remains on the disk.
     static func pendingCheck(disk: String) -> String {
@@ -84,12 +100,15 @@ enum BaseStorageSurgery {
     /// Copies the recovery partition to the end of the disk, re-points the
     /// GPT (new entry first — a crash before `remove` leaves both entries
     /// valid; a crash after leaves the copy unused — both recoverable),
-    /// then grows the APFS container into the freed span. Verified live on
-    /// a macOS 27.2 guest.
+    /// then grows the APFS container into the freed span. The disk is
+    /// unmounted first: the guest may auto-mount a foreign container, and
+    /// the surgery needs the raw device quiet. Verified live on a macOS
+    /// 27.2 guest.
     static func relocationScript(plan: Plan, disk: String) -> String {
         let apfsStore = "/dev/\(disk)s\(plan.apfsIndex)"
         let recoveryStore = "/dev/\(disk)s\(plan.recoveryIndex)"
-        return "dd if=\(recoveryStore) of=/dev/\(disk) bs=512 "
+        return "diskutil unmountDisk /dev/\(disk) 2>/dev/null; "
+            + "dd if=\(recoveryStore) of=/dev/\(disk) bs=512 "
             + "seek=\(plan.newStartSector) && "
             + "gpt add -t \(recoveryTypeGUID) -b \(plan.newStartSector) "
             + "-s \(plan.recoverySizeSectors) \(disk) && "

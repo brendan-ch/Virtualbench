@@ -865,31 +865,36 @@ final class MCPService {
             throw LibraryError.stateBusy(helperID, reason: "the helper state is already running")
         }
         guard helper.extraDisks.isEmpty else {
-            throw LibraryError.stateBusy(helperID, reason: "the helper state has extra disks; "
-                + "the attached boot disk would not be /dev/disk1")
+            throw LibraryError.stateBusy(helperID, reason: "the helper state has extra "
+                + "disks; the attached boot disk must be the only external one")
         }
 
         try await vmManager.start(stateID: helperID, attachStateDisk: stateID)
         do {
             try await waitForHelperSSH(helper)
-            let showDisk = try await helperCommand(helper, "gpt show disk1")
+            let targetDisk = try await findAttachedDisk(helper)
+            let showDisk = try await helperCommand(helper, "gpt show \(targetDisk)")
             guard BaseStorageSurgery.hasPendingGrowth(showDisk.stdout) else {
                 try await vmManager.forceStop(stateID: helperID)
-                return "State \u{201C}\(target.name)\u{201D} has no pending growth on its boot "
-                    + "disk; nothing was changed."
+                return "State \u{201C}\(target.name)\u{201D} has no pending growth on its "
+                    + "boot disk; nothing was changed. Attached disk report: "
+                    + (showDisk.stdout.isEmpty
+                        ? "empty (exit \(showDisk.exitCode), "
+                          + (showDisk.stderr.isEmpty ? "no stderr" : "stderr: " + showDisk.stderr) + ")"
+                        : showDisk.stdout)
             }
             guard let plan = BaseStorageSurgery.plan(fromGPTShow: showDisk.stdout) else {
                 throw LibraryError.io("The boot disk layout is not the expected GPT + APFS "
                                       + "+ recovery shape; no changes were made.")
             }
             let result = try await helperCommand(
-                helper, BaseStorageSurgery.relocationScript(plan: plan, disk: "disk1"))
+                helper, BaseStorageSurgery.relocationScript(plan: plan, disk: targetDisk))
             guard result.exitCode == 0 else {
                 throw LibraryError.io("The resize surgery failed: "
                                       + (result.stderr.isEmpty
                                           ? "exit \(result.exitCode)" : result.stderr))
             }
-            let after = try await helperCommand(helper, "gpt show disk1")
+            let after = try await helperCommand(helper, "gpt show \(targetDisk)")
             guard let afterPlan = BaseStorageSurgery.plan(fromGPTShow: after.stdout),
                   afterPlan.recoveryIndex != plan.recoveryIndex,
                   !BaseStorageSurgery.hasPendingGrowth(after.stdout) else {
@@ -909,6 +914,29 @@ final class MCPService {
             try? await vmManager.forceStop(stateID: helperID)
             throw error
         }
+    }
+
+    /// Locates the attached boot disk in the helper guest: the external disk
+    /// (USB) whose partition map has a pending growth. Hardcoding a device
+    /// number does not work — macOS numbers external USB disks unpredictably
+    /// (observed disk6 with the helper's own iSC/container/recovery at
+    /// disk1–disk3).
+    private func findAttachedDisk(_ helper: VMStateEntity) async throws -> String {
+        let listing = try await helperCommand(helper, "diskutil list")
+        let candidates = BaseStorageSurgery.externalDisks(fromDiskutilList: listing.stdout)
+        guard !candidates.isEmpty else {
+            throw LibraryError.io("No external disk is visible in the helper guest; the "
+                                  + "state's boot disk did not attach.")
+        }
+        for candidate in candidates {
+            let show = try await helperCommand(helper, "gpt show \(candidate)")
+            if BaseStorageSurgery.hasPendingGrowth(show.stdout) {
+                return candidate
+            }
+        }
+        throw LibraryError.io("None of the helper's external disks "
+                              + "(\(candidates.joined(separator: ", "))) has a pending "
+                              + "base-storage growth.")
     }
 
     /// Polls the helper guest's SSH until it answers (macOS boot plus first

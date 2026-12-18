@@ -84,7 +84,7 @@ final class VMManagerService: ObservableObject {
             throw LibraryError.stateBusy(stateID, reason: "already running")
         }
         var attachedDiskName: String?
-        var additionalAttachments: [VZStorageDeviceConfiguration] = []
+        var helperDiskAttachment: VZStorageDeviceAttachment?
         if let attachStateDisk {
             guard attachStateDisk != stateID else {
                 throw LibraryError.stateBusy(stateID, reason: "a state cannot attach its own boot disk")
@@ -100,7 +100,7 @@ final class VMManagerService: ObservableObject {
             }
             let attachment = try await VMConfigurationBuilder.makeBootDiskAttachment(
                 image: attachedImage, state: attachedState, store: library)
-            additionalAttachments = [VZVirtioBlockDeviceConfiguration(attachment: attachment)]
+            helperDiskAttachment = attachment
             attachedDiskName = attachedState.name
         }
         guard runningCount < Self.maximumRunningVMs else {
@@ -133,7 +133,7 @@ final class VMManagerService: ObservableObject {
         do {
             try await controller.start(image: image, state: state,
                                        recoveryBoot: recoveryBoot,
-                                       additionalAttachments: additionalAttachments)
+                                       helperDiskAttachment: helperDiskAttachment)
             if recoveryBoot {
                 EventLogService.shared.log(
                     "Virtualization",

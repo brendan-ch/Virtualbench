@@ -80,7 +80,8 @@ final class BaseStorageSurgeryTests: XCTestCase {
         let plan = try XCTUnwrap(BaseStorageSurgery.plan(fromGPTShow: Self.pendingOutput))
         let script = BaseStorageSurgery.relocationScript(plan: plan, disk: "disk1")
         XCTAssertEqual(script,
-                       "dd if=/dev/disk1s3 of=/dev/disk1 bs=512 seek=190840879 "
+                       "diskutil unmountDisk /dev/disk1 2>/dev/null; "
+                       + "dd if=/dev/disk1s3 of=/dev/disk1 bs=512 seek=190840879 "
                        + "&& gpt add -t \(BaseStorageSurgery.recoveryTypeGUID) "
                        + "-b 190840879 -s 10485680 disk1 && "
                        + "gpt remove -i 3 disk1 && "
@@ -90,5 +91,34 @@ final class BaseStorageSurgeryTests: XCTestCase {
     func testPendingCheckCommand() {
         XCTAssertTrue(BaseStorageSurgery.pendingCheck(disk: "disk1")
             .contains("gpt show disk1"))
+    }
+
+    /// Captured from a live helper guest: the helper's own iSC/container/
+    /// recovery synthesize disk1–disk3 while the USB-attached boot disk is
+    /// disk6 — the external parser must find it.
+    private static let helperDiskutilList = """
+    /dev/disk0 (internal, physical):
+       #:                       TYPE NAME                    SIZE       IDENTIFIER
+       0:      GUID_partition_scheme                        *68.7 GB    disk0
+       1:             Apple_APFS_ISC Container disk1         524.3 MB    disk0s1
+       2:                 Apple_APFS Container disk3         62.8 GB    disk0s2
+       3:        Apple_APFS_Recovery Container disk2         5.4 GB     disk0s3
+
+    /dev/disk6 (external, physical):
+       #:                       TYPE NAME                    SIZE       IDENTIFIER
+       0:      GUID_partition_scheme                        *103.1 GB   disk6
+       1:             Apple_APFS_ISC Container disk7         524.3 MB    disk6s1
+       2:                 Apple_APFS Container disk9         62.8 GB    disk6s2
+       3:        Apple_APFS_Recovery Container disk8         5.4 GB     disk6s3
+                        (free space)                         34.4 GB    -
+    """
+
+    func testExternalDiskParsing() {
+        XCTAssertEqual(
+            BaseStorageSurgery.externalDisks(fromDiskutilList: Self.helperDiskutilList),
+            ["disk6"])
+        XCTAssertEqual(
+            BaseStorageSurgery.externalDisks(fromDiskutilList: "no disks here"),
+            [])
     }
 }
