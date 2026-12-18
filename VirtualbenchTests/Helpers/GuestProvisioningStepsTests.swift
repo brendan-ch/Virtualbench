@@ -5,9 +5,15 @@ import XCTest
 @MainActor
 final class GuestProvisioningStepsTests: XCTestCase {
     private func steps(publicKey: String = "ssh-ed25519 AAAA KEYBODY VirtualizationMCP",
-                      guestUsername: String = "agent") -> [GuestProvisioningStep] {
-        GuestProvisioningSteps.all(publicKey: publicKey,
-                                   guestUsername: guestUsername)
+                      guestUsername: String = "agent",
+                      grownBaseStorage: Bool = false) -> [GuestProvisioningStep] {
+        GuestProvisioningSteps.all(
+            state: VMStateEntity(name: "s", imageID: UUID(), cpuCount: 4,
+                                 memorySizeBytes: 4_294_967_296,
+                                 baseStorageSizeBytes: grownBaseStorage ? 1 : nil,
+                                 machineIdentifierData: Data()),
+            publicKey: publicKey,
+            guestUsername: guestUsername)
     }
 
     func testAllReturnsStepsInDependencyOrder() {
@@ -24,6 +30,36 @@ final class GuestProvisioningStepsTests: XCTestCase {
 
     func testFlavorVersionBumpedSoProvisionedStatesRerun() {
         XCTAssertEqual(GuestProvisioningSteps.flavorVersion, 5)
+    }
+
+    /// The grow step exists only for states that requested a base-storage
+    /// resize — no partition surgery is ever run unprompted — and runs
+    /// last, after every faster probe.
+    func testGrowBootDiskStepOnlyForGrownStatesAndLast() {
+        XCTAssertEqual(steps().map { $0.id }, GuestProvisioningSteps.allIDs)
+        XCTAssertFalse(steps().map { $0.id }.contains("grow-boot-disk"))
+
+        let grown = steps(grownBaseStorage: true)
+        XCTAssertEqual(grown.map { $0.id },
+                       GuestProvisioningSteps.allIDs + ["grow-boot-disk"])
+        XCTAssertEqual(grown.last?.id, "grow-boot-disk")
+    }
+
+    /// Verified live on a macOS 27.2 guest with a pending 96 GiB growth:
+    /// the repairDisk prompt is answered via stdin, the recovery erase is
+    /// guarded by its partition type, and the container grows into the
+    /// freed space.
+    func testGrowBootDiskStepCommandAndCheck() {
+        let step = GuestProvisioningSteps.growBootDisk()
+        XCTAssertTrue(step.requiresElevation)
+        XCTAssertTrue(step.command.contains("printf Y | diskutil repairDisk disk0"))
+        XCTAssertTrue(step.command.contains(
+            "diskutil info disk0s3 2>/dev/null | grep -q Apple_APFS_Recovery"))
+        XCTAssertTrue(step.command.contains("diskutil eraseVolume free free disk0s3"))
+        XCTAssertTrue(step.command.contains("diskutil apfs resizeContainer disk0s2 0"))
+        XCTAssertTrue(step.check.contains("gpt show disk0"))
+        XCTAssertTrue(step.check.contains("NF == 2 && $2 > 2097152"))
+        XCTAssertEqual(step.failureHint, GuestProvisioningSteps.hint(for: "grow-boot-disk"))
     }
 
     /// The Exchange mount cannot be a bake-once step: a macOS guest never

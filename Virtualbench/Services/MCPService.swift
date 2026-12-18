@@ -318,7 +318,7 @@ final class MCPService {
         guard let record = state.provisioning else {
             let active = vmManager.provisioning.isProvisioning(state.id)
             entry["status"] = .string(active ? "provisioning" : "pending")
-            entry["pending"] = .array(GuestProvisioningSteps.allIDs.map { .string($0) })
+            entry["pending"] = .array(GuestProvisioningSteps.ids(for: state).map { .string($0) })
             if !active {
                 entry["note"] = .string(
                     "No record yet; the steps run automatically the next time the state starts.")
@@ -328,7 +328,7 @@ final class MCPService {
         entry["version"] = .number(Double(record.version))
         entry["completed"] = .array(record.completed.map { .string($0) })
         entry["failed"] = .object(record.failed.mapValues { JSONValue.string($0) })
-        let pending = GuestProvisioningSteps.allIDs.filter {
+        let pending = GuestProvisioningSteps.ids(for: state).filter {
             !record.completed.contains($0) && record.failed[$0] == nil
         }
         entry["pending"] = .array(pending.map { .string($0) })

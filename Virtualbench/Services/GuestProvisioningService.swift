@@ -175,6 +175,7 @@ final class GuestProvisioningService {
             stateID: stateID)
 
         let steps = GuestProvisioningSteps.all(
+            state: state,
             publicKey: publicKey,
             guestUsername: GuestCredentialsStore.guestUsername)
         var record: ProvisioningEntity
